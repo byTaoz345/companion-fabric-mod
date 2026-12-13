@@ -36,7 +36,7 @@ public final class CompanionRenderer {
         poseStack.translate(relative.x, relative.y, relative.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.yaw()));
         // The previous scale made the model noticeably tiny beside the player.
-        poseStack.scale(0.062F, -0.062F, 0.062F);
+        poseStack.scale(0.075F, -0.075F, 0.075F);
 
         MODEL.animate(state.age(), state.interaction(), state.interactionProgress());
         context.submitNodeCollector().submitModelPart(
