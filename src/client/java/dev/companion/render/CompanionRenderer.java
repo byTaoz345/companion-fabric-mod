@@ -19,7 +19,7 @@ public final class CompanionRenderer {
 
     public static void register() {
         LevelRenderEvents.COLLECT_SUBMITS.register(CompanionRenderer::render);
-        CompanionClient.LOGGER.info("Companion world renderer registered.");
+        CompanionClient.LOGGER.info("Paimon world renderer registered.");
     }
 
     private static void render(LevelRenderContext context) {
@@ -35,9 +35,10 @@ public final class CompanionRenderer {
         poseStack.pushPose();
         poseStack.translate(relative.x, relative.y, relative.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.yaw()));
-        poseStack.scale(0.05F, -0.05F, 0.05F);
+        // The previous scale made the model noticeably tiny beside the player.
+        poseStack.scale(0.062F, -0.062F, 0.062F);
 
-        MODEL.animate(state.age());
+        MODEL.animate(state.age(), state.interaction(), state.interactionProgress());
         context.submitNodeCollector().submitModelPart(
                 MODEL.root(),
                 poseStack,

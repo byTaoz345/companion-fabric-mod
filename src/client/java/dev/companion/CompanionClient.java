@@ -3,6 +3,7 @@ package dev.companion;
 import dev.companion.command.CompanionCommands;
 import dev.companion.config.CompanionConfig;
 import dev.companion.dialog.DialogueManager;
+import dev.companion.interaction.PaimonInteractionManager;
 import dev.companion.render.CompanionFlightController;
 import dev.companion.render.CompanionRenderer;
 import dev.companion.tracking.PlayerContextTracker;
@@ -20,9 +21,10 @@ public final class CompanionClient implements ClientModInitializer {
         DialogueManager.load();
         CompanionFlightController.register();
         CompanionRenderer.register();
+        PaimonInteractionManager.register();
         PlayerContextTracker.register();
         CompanionCommands.register();
 
-        LOGGER.info("Companion client mod initialized.");
+        LOGGER.info("Paimon companion client mod initialized.");
     }
 }

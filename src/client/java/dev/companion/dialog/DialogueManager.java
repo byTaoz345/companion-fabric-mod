@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.companion.CompanionClient;
 import dev.companion.config.CompanionConfig;
+import dev.companion.interaction.PaimonInteractionManager;
 import dev.companion.tracking.PlayerContextTracker;
 import dev.companion.tracking.SessionStats;
 import net.minecraft.ChatFormatting;
@@ -44,76 +45,75 @@ public final class DialogueManager {
                 readPhrases(JsonParser.parseString(Files.readString(PHRASES_FILE, StandardCharsets.UTF_8)).getAsJsonObject());
             }
         } catch (Exception exception) {
-            CompanionClient.LOGGER.error("Could not load Companion phrases.", exception);
+            CompanionClient.LOGGER.error("Could not load Paimon phrases.", exception);
         }
     }
 
     private static void readPhrases(JsonObject root) {
         PHRASES.clear();
         for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
-            if (!entry.getValue().isJsonArray()) {
-                continue;
-            }
+            if (!entry.getValue().isJsonArray()) continue;
             List<String> lines = new ArrayList<>();
             for (JsonElement element : entry.getValue().getAsJsonArray()) {
                 if (element.isJsonPrimitive()) {
                     String line = element.getAsString().trim();
-                    if (!line.isEmpty()) {
-                        lines.add(line);
-                    }
+                    if (!line.isEmpty()) lines.add(line);
                 }
             }
-            if (!lines.isEmpty()) {
-                PHRASES.put(entry.getKey(), lines);
-            }
+            if (!lines.isEmpty()) PHRASES.put(entry.getKey(), lines);
         }
     }
 
     public static boolean say(String category, boolean reactive) {
-        if (!CompanionConfig.isEnabled()) {
-            return false;
-        }
+        if (!CompanionConfig.isEnabled()) return false;
         List<String> lines = PHRASES.get(category);
-        if (lines == null || lines.isEmpty()) {
-            return false;
-        }
+        if (lines == null || lines.isEmpty()) return false;
 
         long now = System.currentTimeMillis();
         if (reactive && now - lastReactiveAtMillis < CompanionConfig.getReactiveCooldownSeconds() * 1_000L) {
             return false;
         }
-        if (!reactive && now - lastReactiveAtMillis < 20_000L) {
-            return false;
-        }
+        if (!reactive && now - lastReactiveAtMillis < 20_000L) return false;
 
-        String text = lines.get(ThreadLocalRandom.current().nextInt(lines.size()));
-        show(text);
-        if (reactive) {
-            lastReactiveAtMillis = now;
-        }
+        show(pick(lines));
+        if (reactive) lastReactiveAtMillis = now;
         return true;
+    }
+
+    /** Interaction buttons/commands should always respond immediately, independent of the reactive cooldown. */
+    public static void sayForced(String category) {
+        if (!CompanionConfig.isEnabled()) return;
+        List<String> lines = PHRASES.get(category);
+        if (lines == null || lines.isEmpty()) {
+            showSystemMessage("Паймон поки не придумала, що сказати.");
+            return;
+        }
+        show(pick(lines));
+        lastReactiveAtMillis = System.currentTimeMillis();
     }
 
     public static void sayRandomForTest() {
         if (!CompanionConfig.isEnabled()) {
-            showSystemMessage("Компаньон выключен. Используй /companion toggle.");
+            showSystemMessage("Паймон відпочиває. Використай /paimon toggle.");
             return;
         }
         List<String> all = PHRASES.values().stream().flatMap(List::stream).toList();
         if (all.isEmpty()) {
-            showSystemMessage("Файл phrases.json пуст или не загружен.");
+            showSystemMessage("Файл phrases.json порожній або не завантажився.");
             return;
         }
-        show(all.get(ThreadLocalRandom.current().nextInt(all.size())));
+        show(pick(all));
         lastReactiveAtMillis = System.currentTimeMillis();
+    }
+
+    private static String pick(List<String> lines) {
+        return lines.get(ThreadLocalRandom.current().nextInt(lines.size()));
     }
 
     public static void showSystemMessage(String message) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.gui == null) {
-            return;
-        }
-        MutableComponent prefix = Component.literal("[Компаньон] ").withStyle(ChatFormatting.GOLD);
+        if (client.player == null || client.gui == null) return;
+        MutableComponent prefix = Component.literal("[Паймон] ").withStyle(ChatFormatting.GOLD);
         Component content = Component.literal(message).withStyle(ChatFormatting.WHITE);
         client.gui.setOverlayMessage(prefix.append(content), false);
     }
@@ -125,14 +125,13 @@ public final class DialogueManager {
     private static void show(String message) {
         SessionStats stats = PlayerContextTracker.getStats();
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.gui == null) {
-            return;
-        }
+        if (client.player == null || client.gui == null) return;
 
         String resolved = applyPlaceholders(message, stats);
-        MutableComponent prefix = Component.literal("[Компаньон] ").withStyle(ChatFormatting.GOLD);
+        MutableComponent prefix = Component.literal("[Паймон] ").withStyle(ChatFormatting.GOLD);
         Component content = Component.literal(resolved).withStyle(ChatFormatting.AQUA);
         client.gui.setOverlayMessage(prefix.append(content), false);
+        PaimonInteractionManager.playPhraseVoiceCue();
     }
 
     private static String applyPlaceholders(String text, SessionStats stats) {

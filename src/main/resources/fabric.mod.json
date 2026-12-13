@@ -2,9 +2,11 @@
   "schemaVersion": 1,
   "id": "companion",
   "version": "${version}",
-  "name": "Companion",
-  "description": "Client-side flying companion with session context and action-bar dialogue.",
-  "authors": ["Companion Dev"],
+  "name": "Paimon Companion",
+  "description": "Client-side flying Paimon companion with contextual dialogue, chiptune cues and interactions.",
+  "authors": [
+    "byTaoz345"
+  ],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {

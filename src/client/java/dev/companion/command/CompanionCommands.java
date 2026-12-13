@@ -3,6 +3,7 @@ package dev.companion.command;
 import com.mojang.brigadier.CommandDispatcher;
 import dev.companion.config.CompanionConfig;
 import dev.companion.dialog.DialogueManager;
+import dev.companion.interaction.PaimonInteractionManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
@@ -13,8 +14,9 @@ public final class CompanionCommands {
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            registerRoot(dispatcher, "companion");
             registerRoot(dispatcher, "paimon");
+            // Keep the old root as a compatibility alias.
+            registerRoot(dispatcher, "companion");
         });
     }
 
@@ -23,15 +25,43 @@ public final class CompanionCommands {
                 .then(ClientCommands.literal("toggle").executes(context -> {
                     boolean next = !CompanionConfig.isEnabled();
                     CompanionConfig.setEnabled(next);
-                    if (next) {
-                        DialogueManager.showSystemMessage("Компаньон включён.");
-                    } else {
-                        DialogueManager.showSystemMessage("Компаньон выключен.");
-                    }
+                    DialogueManager.showSystemMessage(next ? "Паймон повернулася!" : "Паймон відпочиває.");
                     return 1;
                 }))
                 .then(ClientCommands.literal("say").executes(context -> {
                     DialogueManager.sayRandomForTest();
+                    return 1;
+                }))
+                .then(ClientCommands.literal("menu").executes(context -> {
+                    PaimonInteractionManager.showMenu();
+                    return 1;
+                }))
+                .then(ClientCommands.literal("help").executes(context -> {
+                    PaimonInteractionManager.showMenu();
+                    return 1;
+                }))
+                .then(ClientCommands.literal("pet").executes(context -> {
+                    PaimonInteractionManager.perform("pet");
+                    return 1;
+                }))
+                .then(ClientCommands.literal("boop").executes(context -> {
+                    PaimonInteractionManager.perform("boop");
+                    return 1;
+                }))
+                .then(ClientCommands.literal("wave").executes(context -> {
+                    PaimonInteractionManager.perform("wave");
+                    return 1;
+                }))
+                .then(ClientCommands.literal("dance").executes(context -> {
+                    PaimonInteractionManager.perform("dance");
+                    return 1;
+                }))
+                .then(ClientCommands.literal("hug").executes(context -> {
+                    PaimonInteractionManager.perform("hug");
+                    return 1;
+                }))
+                .then(ClientCommands.literal("spin").executes(context -> {
+                    PaimonInteractionManager.perform("spin");
                     return 1;
                 })));
     }
