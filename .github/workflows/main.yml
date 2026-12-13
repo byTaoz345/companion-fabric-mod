@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - master
+      - feature/paimon-interactions-smoothing
   workflow_dispatch:
 
 permissions:

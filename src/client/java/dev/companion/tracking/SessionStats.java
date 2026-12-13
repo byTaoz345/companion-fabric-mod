@@ -7,6 +7,7 @@ public final class SessionStats {
     public int diamondsMined;
     public int ancientDebrisMined;
     public int damageEvents;
+    public int blocksMined;
 
     public int lastDeathX;
     public int lastDeathY;
@@ -15,15 +16,15 @@ public final class SessionStats {
 
     public float health = 20.0F;
     public int hunger = 20;
-    public String dimension = "Верхний мир";
+    public String dimension = "Верхній світ";
     public boolean night;
     public boolean raining;
     public boolean thundering;
 
     public int ping = -1;
     public int onlinePlayers;
-    public String serverName = "Не подключено";
-    public String lastAttacker = "неизвестно";
+    public String serverName = "Не підключено";
+    public String lastAttacker = "невідомо";
 
     public long getSessionMinutes() {
         return Math.max(0L, (System.currentTimeMillis() - sessionStartedAtMillis) / 60_000L);

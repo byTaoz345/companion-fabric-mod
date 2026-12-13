@@ -6,20 +6,34 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.concurrent.ThreadLocalRandom;
-
+/**
+ * Smooth client-only Paimon movement.
+ * Paimon wanders inside a small, continuous area around the player instead of
+ * being locked to a fixed shoulder point. Tick positions are interpolated at
+ * render time so the motion remains smooth above 20 FPS.
+ */
 public final class CompanionFlightController {
+    private static final double TICK_NANOS = 50_000_000.0D;
+
     private static Vec3 position;
+    private static Vec3 previousPosition;
+    private static Vec3 flightVelocity = Vec3.ZERO;
     private static float yaw;
+    private static float previousYaw;
     private static float age;
-    private static float orbitAngle;
-    private static float orbitRadius;
-    private static float orbitHeight;
-    private static float orbitDrift;
+    private static float previousAge;
+    private static float movementAmount;
+    private static float previousMovementAmount;
+    private static float movementHeading;
+    private static boolean movementHeadingInitialized;
+    private static float wanderPhase;
     private static float bobPhase;
     private static long tickCounter;
-    private static long nextTargetTick;
+    private static long lastTickNanos;
     private static String activeDimension;
+    private static String interaction = "idle";
+    private static long interactionStartedAt;
+    private static long interactionEndsAt;
     private static boolean initialized;
 
     private CompanionFlightController() {
@@ -36,102 +50,190 @@ public final class CompanionFlightController {
         }
 
         LocalPlayer player = client.player;
-        tickCounter++;
-        age += 1.0F;
         String dimension = client.level.dimension().toString();
+        Vec3 playerMotion = player.getDeltaMovement();
+        Vec3 horizontalMotion = new Vec3(playerMotion.x, 0.0D, playerMotion.z);
+        double horizontalSpeed = horizontalMotion.length();
 
         if (!initialized || position == null || !dimension.equals(activeDimension)) {
             activeDimension = dimension;
-            chooseOrbitPoint(false);
-            position = desiredPosition(player);
-            yaw = player.getYRot();
+            updateMovementHeading(horizontalMotion, true);
+            movementAmount = clamp((float) (horizontalSpeed / 0.23D), 0.0F, 1.0F);
+            age = 0.0F;
+            wanderPhase = 0.0F;
+            bobPhase = 1.3F;
+            position = desiredPosition(player, playerMotion);
+            previousPosition = position;
+            flightVelocity = Vec3.ZERO;
+            lookAtPlayer(player);
+            previousYaw = yaw;
+            previousAge = age;
+            previousMovementAmount = movementAmount;
+            lastTickNanos = System.nanoTime();
             initialized = true;
             return;
         }
 
-        orbitAngle += orbitDrift;
-        double distanceFromPlayer = Math.sqrt(position.distanceToSqr(player.position()));
-        if (tickCounter >= nextTargetTick || distanceFromPlayer > 6.5D) {
-            chooseOrbitPoint(false);
-        }
+        // Preserve the previous tick state for frame interpolation.
+        previousPosition = position;
+        previousYaw = yaw;
+        previousAge = age;
+        previousMovementAmount = movementAmount;
 
-        Vec3 target = desiredPosition(player);
-        double distanceToTarget = Math.sqrt(position.distanceToSqr(target));
-        double smoothing = distanceToTarget > 2.4D ? 0.17D : 0.105D;
-        if (distanceToTarget > 5.0D) {
-            smoothing = 0.22D;
-        }
+        tickCounter++;
+        age += 1.0F;
+        updateMovementHeading(horizontalMotion, false);
 
-        position = new Vec3(
-                lerp(position.x, target.x, smoothing),
-                lerp(position.y, target.y, smoothing),
-                lerp(position.z, target.z, smoothing)
-        );
+        float movementTarget = clamp((float) (horizontalSpeed / 0.23D), 0.0F, 1.0F);
+        movementAmount = lerp(movementAmount, movementTarget, 0.16F);
 
-        double lookX = player.getX() - position.x;
-        double lookZ = player.getZ() - position.z;
-        float lookYaw = (float) Math.toDegrees(Math.atan2(lookX, lookZ));
-        yaw = rotLerp(yaw, lookYaw, 0.13F);
-    }
+        // A slow, deterministic drift keeps Paimon moving within the surrounding
+        // area. No random point is selected, so the target never abruptly jumps.
+        wanderPhase += 0.0032F + movementAmount * 0.0012F;
+        Vec3 target = desiredPosition(player, playerMotion);
+        Vec3 displacement = target.subtract(position);
+        double distance = displacement.length();
 
-    private static void chooseOrbitPoint(boolean initial) {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        orbitAngle = (float) random.nextDouble(-Math.PI, Math.PI);
-        orbitDrift = (float) random.nextDouble(-0.0045D, 0.0045D);
-        bobPhase = (float) random.nextDouble(0.0D, Math.PI * 2.0D);
-
-        if (random.nextDouble() < 0.18D) {
-            orbitRadius = (float) random.nextDouble(1.0D, 1.55D);
-            orbitHeight = (float) random.nextDouble(1.85D, 2.45D);
+        if (distance > 18.0D) {
+            // A genuine teleport or dimension transition is the only snap case.
+            position = target;
+            previousPosition = target;
+            flightVelocity = Vec3.ZERO;
         } else {
-            orbitRadius = (float) random.nextDouble(1.45D, 2.8D);
-            orbitHeight = (float) random.nextDouble(1.2D, 2.25D);
+            // Damped spring: strong enough to keep up with sprinting, but with
+            // no hard per-tick target snapping or oscillating random offsets.
+            double stiffness = distance > 5.0D ? 0.20D : 0.125D;
+            flightVelocity = flightVelocity.scale(0.70D).add(displacement.scale(stiffness));
+            double maxSpeed = distance > 5.0D ? 1.05D : 0.78D;
+            double speed = flightVelocity.length();
+            if (speed > maxSpeed) {
+                flightVelocity = flightVelocity.scale(maxSpeed / speed);
+            }
+            position = position.add(flightVelocity);
         }
 
-        nextTargetTick = tickCounter + random.nextLong(62L, 128L);
+        lookAtPlayer(player);
+        if (tickCounter >= interactionEndsAt) {
+            interaction = "idle";
+        }
+        lastTickNanos = System.nanoTime();
     }
 
-    private static Vec3 desiredPosition(LocalPlayer player) {
-        double playerYaw = Math.toRadians(player.getYRot());
-        double angle = playerYaw + orbitAngle;
-        double offsetX = -Math.sin(angle) * orbitRadius;
-        double offsetZ = Math.cos(angle) * orbitRadius;
-        double bob = Math.sin(age * 0.105D + bobPhase) * 0.16D;
-        double flutter = Math.sin(age * 0.047D + bobPhase) * 0.08D;
+    private static void updateMovementHeading(Vec3 horizontalMotion, boolean initial) {
+        double speed = horizontalMotion.length();
+        if (speed < 0.025D) {
+            if (!movementHeadingInitialized) {
+                movementHeading = 0.0F;
+                movementHeadingInitialized = true;
+            }
+            return;
+        }
 
-        return player.position().add(offsetX, orbitHeight + bob, offsetZ + flutter);
+        float targetHeading = (float) Math.atan2(-horizontalMotion.x, horizontalMotion.z);
+        if (!movementHeadingInitialized || initial) {
+            movementHeading = targetHeading;
+            movementHeadingInitialized = true;
+            return;
+        }
+
+        float difference = wrapRadians(targetHeading - movementHeading);
+        // Smoothly turn the local movement frame; camera yaw is never consulted.
+        float response = speed > 0.20D ? 0.22F : 0.15F;
+        movementHeading += difference * response;
+    }
+
+    private static Vec3 desiredPosition(LocalPlayer player, Vec3 playerMotion) {
+        // Predict just a little into the player's movement so Paimon does not trail
+        // behind during a sprint. The goal still stays inside a compact local area.
+        Vec3 lead = new Vec3(playerMotion.x, playerMotion.y * 0.75D, playerMotion.z).scale(2.1D);
+        Vec3 areaCenter = player.position().add(lead);
+
+        double orbit = movementHeading + Math.PI * 0.5D
+                + Math.sin(age * 0.0045D + wanderPhase) * 0.58D
+                + wanderPhase;
+        double radius = 1.15D + Math.sin(age * 0.006D + bobPhase) * 0.16D;
+        double offsetX = -Math.sin(orbit) * radius;
+        double offsetZ = Math.cos(orbit) * radius;
+        double bob = Math.sin(age * 0.055D + bobPhase) * 0.09D;
+
+        return areaCenter.add(offsetX, 1.25D + bob, offsetZ);
+    }
+
+    private static void lookAtPlayer(LocalPlayer player) {
+        double dx = player.getX() - position.x;
+        double dz = player.getZ() + 0.35D - position.z;
+        float targetYaw = (float) Math.toDegrees(Math.atan2(dx, dz));
+        yaw = rotLerp(yaw, targetYaw, 0.12F);
+    }
+
+    public static void triggerInteraction(String action) {
+        interaction = action;
+        interactionStartedAt = tickCounter;
+        interactionEndsAt = tickCounter + 48L;
     }
 
     private static void reset() {
         initialized = false;
         position = null;
+        previousPosition = null;
+        flightVelocity = Vec3.ZERO;
         activeDimension = null;
         tickCounter = 0L;
+        lastTickNanos = 0L;
         age = 0.0F;
+        previousAge = 0.0F;
+        movementAmount = 0.0F;
+        previousMovementAmount = 0.0F;
+        interaction = "idle";
+        interactionStartedAt = 0L;
+        interactionEndsAt = 0L;
+        movementHeadingInitialized = false;
+        wanderPhase = 0.0F;
     }
 
-    private static double lerp(double start, double end, double amount) {
+    private static float lerp(float start, float end, float amount) {
         return start + (end - start) * amount;
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static float wrapRadians(float angle) {
+        while (angle >= Math.PI) angle -= (float) (Math.PI * 2.0D);
+        while (angle < -Math.PI) angle += (float) (Math.PI * 2.0D);
+        return angle;
     }
 
     private static float rotLerp(float start, float end, float amount) {
         float difference = (end - start) % 360.0F;
-        if (difference >= 180.0F) {
-            difference -= 360.0F;
-        }
-        if (difference < -180.0F) {
-            difference += 360.0F;
-        }
+        if (difference >= 180.0F) difference -= 360.0F;
+        if (difference < -180.0F) difference += 360.0F;
         return start + difference * amount;
     }
 
     public static RenderState getRenderState() {
-        if (!initialized || position == null || !CompanionConfig.shouldShowCompanion()) {
+        if (!initialized || position == null || previousPosition == null || !CompanionConfig.shouldShowCompanion()) {
             return null;
         }
-        return new RenderState(position, yaw, age);
+
+        double elapsed = lastTickNanos == 0L ? 1.0D
+                : (System.nanoTime() - lastTickNanos) / TICK_NANOS;
+        float alpha = clamp((float) elapsed, 0.0F, 1.0F);
+
+        Vec3 renderPosition = previousPosition.scale(1.0D - alpha).add(position.scale(alpha));
+        float renderYaw = rotLerp(previousYaw, yaw, alpha);
+        float renderAge = lerp(previousAge, age, alpha);
+        float renderMovement = lerp(previousMovementAmount, movementAmount, alpha);
+        float progress = interactionEndsAt <= interactionStartedAt ? 1.0F
+                : (float) (tickCounter - interactionStartedAt + alpha)
+                / (float) (interactionEndsAt - interactionStartedAt);
+        progress = clamp(progress, 0.0F, 1.0F);
+
+        return new RenderState(renderPosition, renderYaw, renderAge, interaction, progress, renderMovement);
     }
 
-    public record RenderState(Vec3 position, float yaw, float age) {
+    public record RenderState(Vec3 position, float yaw, float age,
+                              String interaction, float interactionProgress, float movementAmount) {
     }
 }
