@@ -29,7 +29,7 @@ public final class PlayerContextTracker {
     private static boolean previousSwimming;
     private static boolean previousGliding;
     private static boolean previousCrouching;
-    private static boolean previousEating;
+    private static boolean previousUsingItem;
     private static boolean previousOnGround;
     private static String previousDimension;
     private static long lastServerSampleAt;
@@ -64,7 +64,7 @@ public final class PlayerContextTracker {
         boolean swimming = player.isInWater();
         boolean gliding = player.isFallFlying();
         boolean crouching = player.isCrouching();
-        boolean eating = player.isUsingItem() && player.getUseItem().isEdible();
+        boolean usingItem = player.isUsingItem();
         boolean onGround = player.onGround();
         String dimension = dimensionName(client.level);
 
@@ -85,7 +85,7 @@ public final class PlayerContextTracker {
             previousSwimming = swimming;
             previousGliding = gliding;
             previousCrouching = crouching;
-            previousEating = eating;
+            previousUsingItem = usingItem;
             previousOnGround = onGround;
             previousDimension = dimension;
             initialized = true;
@@ -121,7 +121,7 @@ public final class PlayerContextTracker {
         if (swimming && !previousSwimming) DialogueManager.say("swim", true);
         if (gliding && !previousGliding) DialogueManager.say("elytra", true);
         if (crouching && !previousCrouching) DialogueManager.say("sneak", true);
-        if (eating && !previousEating) DialogueManager.say("eat", true);
+        if (usingItem && !previousUsingItem) DialogueManager.say("using_item", true);
 
         if (health < previousHealth - 0.01F && health > 0.0F) handleDamage(player);
 
@@ -134,7 +134,7 @@ public final class PlayerContextTracker {
         previousSwimming = swimming;
         previousGliding = gliding;
         previousCrouching = crouching;
-        previousEating = eating;
+        previousUsingItem = eating;
         previousOnGround = onGround;
         previousDimension = dimension;
 
