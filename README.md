@@ -40,7 +40,7 @@ The mod jar is created in `build/libs/companion-1.0.0.jar`.
 
 ```text
 companion/
-├── .github/workflows/build.yml
+├── .github/workflows/main.yml
 ├── build.gradle
 ├── settings.gradle
 ├── gradle.properties
