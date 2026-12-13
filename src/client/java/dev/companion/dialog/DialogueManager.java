@@ -1,5 +1,6 @@
 package dev.companion.dialog;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -19,8 +20,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class DialogueManager {
@@ -34,18 +37,81 @@ public final class DialogueManager {
     public static void load() {
         try {
             Files.createDirectories(CompanionConfig.getConfigDirectory());
-            if (Files.notExists(PHRASES_FILE)) {
-                try (InputStream input = DialogueManager.class.getResourceAsStream("/default_phrases.json")) {
-                    if (input != null) {
-                        Files.copy(input, PHRASES_FILE);
-                    }
+
+            JsonObject defaults = readBundledPhrases();
+            JsonObject saved = new JsonObject();
+            if (Files.exists(PHRASES_FILE)) {
+                try {
+                    saved = JsonParser.parseString(Files.readString(PHRASES_FILE, StandardCharsets.UTF_8)).getAsJsonObject();
+                } catch (Exception exception) {
+                    CompanionClient.LOGGER.warn("The saved phrases file is invalid; restoring bundled phrases.", exception);
                 }
             }
-            if (Files.exists(PHRASES_FILE)) {
-                readPhrases(JsonParser.parseString(Files.readString(PHRASES_FILE, StandardCharsets.UTF_8)).getAsJsonObject());
-            }
+
+            // Merge new bundled categories into an existing config without removing
+            // phrases that the player has edited or added themselves.
+            JsonObject merged = mergePhrases(defaults, saved);
+            Files.writeString(PHRASES_FILE, merged.toString() + System.lineSeparator(), StandardCharsets.UTF_8);
+            readPhrases(merged);
+            CompanionClient.LOGGER.info("Loaded {} Paimon dialogue categories.", PHRASES.size());
         } catch (Exception exception) {
             CompanionClient.LOGGER.error("Could not load Paimon phrases.", exception);
+        }
+    }
+
+    private static JsonObject readBundledPhrases() {
+        try (InputStream input = DialogueManager.class.getResourceAsStream("/default_phrases.json")) {
+            if (input == null) {
+                CompanionClient.LOGGER.warn("Bundled default_phrases.json was not found.");
+                return new JsonObject();
+            }
+            return JsonParser.parseString(new String(input.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (Exception exception) {
+            CompanionClient.LOGGER.error("Could not read bundled Paimon phrases.", exception);
+            return new JsonObject();
+        }
+    }
+
+    private static JsonObject mergePhrases(JsonObject defaults, JsonObject saved) {
+        JsonObject merged = new JsonObject();
+
+        for (Map.Entry<String, JsonElement> entry : defaults.entrySet()) {
+            String category = entry.getKey();
+            JsonElement defaultValue = entry.getValue();
+            JsonElement savedValue = saved.get(category);
+
+            if (defaultValue.isJsonArray()) {
+                JsonArray combined = new JsonArray();
+                Set<String> seen = new HashSet<>();
+                if (savedValue != null && savedValue.isJsonArray()) {
+                    appendUnique(savedValue.getAsJsonArray(), combined, seen);
+                }
+                appendUnique(defaultValue.getAsJsonArray(), combined, seen);
+                merged.add(category, combined);
+            } else {
+                merged.add(category, defaultValue.deepCopy());
+            }
+        }
+
+        // Keep custom categories that are not part of the bundled defaults.
+        for (Map.Entry<String, JsonElement> entry : saved.entrySet()) {
+            if (!merged.has(entry.getKey())) {
+                merged.add(entry.getKey(), entry.getValue().deepCopy());
+            }
+        }
+        return merged;
+    }
+
+    private static void appendUnique(JsonArray source, JsonArray target, Set<String> seen) {
+        for (JsonElement element : source) {
+            if (element.isJsonPrimitive()) {
+                String value = element.getAsString();
+                if (seen.add(value)) {
+                    target.add(element.deepCopy());
+                }
+            } else {
+                target.add(element.deepCopy());
+            }
         }
     }
 
@@ -80,15 +146,16 @@ public final class DialogueManager {
         return true;
     }
 
-    /** Interaction buttons/commands should always respond immediately, independent of the reactive cooldown. */
+    /** Interaction commands always respond immediately, independent of the reactive cooldown. */
     public static void sayForced(String category) {
+        sayForced(category, "Паймон пока не придумала, что сказать.");
+    }
+
+    /** A Russian fallback keeps each action understandable even if a custom phrase file is damaged. */
+    public static void sayForced(String category, String fallbackMessage) {
         if (!CompanionConfig.isEnabled()) return;
         List<String> lines = PHRASES.get(category);
-        if (lines == null || lines.isEmpty()) {
-            showSystemMessage("Паймон поки не придумала, що сказати.");
-            return;
-        }
-        show(pick(lines));
+        show(lines == null || lines.isEmpty() ? fallbackMessage : pick(lines));
         lastReactiveAtMillis = System.currentTimeMillis();
     }
 
@@ -99,7 +166,7 @@ public final class DialogueManager {
         }
         List<String> all = PHRASES.values().stream().flatMap(List::stream).toList();
         if (all.isEmpty()) {
-            showSystemMessage("Файл phrases.json порожній або не завантажився.");
+            showSystemMessage("Файл phrases.json пуст или не загрузился.");
             return;
         }
         show(pick(all));
