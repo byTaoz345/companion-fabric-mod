@@ -134,7 +134,7 @@ public final class PlayerContextTracker {
         previousSwimming = swimming;
         previousGliding = gliding;
         previousCrouching = crouching;
-        previousUsingItem = eating;
+        previousUsingItem = usingItem;
         previousOnGround = onGround;
         previousDimension = dimension;
 
