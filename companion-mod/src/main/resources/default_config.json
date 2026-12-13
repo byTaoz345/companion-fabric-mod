@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "periodicIntervalSeconds": 240,
+  "reactiveCooldownSeconds": 12,
+  "showCompanion": true
+}
