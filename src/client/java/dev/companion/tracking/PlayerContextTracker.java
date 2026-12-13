@@ -51,7 +51,7 @@ public final class PlayerContextTracker {
         long now = System.currentTimeMillis();
         float health = player.getHealth();
         int hunger = player.getFoodData().getFoodLevel();
-        boolean night = isNight(client.level.getDayTime());
+        boolean night = isNight(client.level.getDefaultClockTime());
         boolean rain = client.level.isRaining();
         boolean thunder = client.level.isThundering();
         String dimension = dimensionName(client.level);
