@@ -4,12 +4,12 @@ A strictly client-side flying companion. It does not register a Minecraft entity
 
 ## Build it in your browser (no local Java, Gradle or IDE required)
 
-This repository contains a GitHub Actions workflow at `.github/workflows/build.yml`. GitHub's runner installs JDK 25 and Gradle 9.5.1 and builds the mod automatically.
+This repository contains a GitHub Actions workflow at `.github/workflows/main.yml`. GitHub's runner installs JDK 25 and Gradle 9.9.3 and builds the mod automatically.
 
 1. Open [GitHub](https://github.com/) and sign in.
 2. Create a **new empty repository**. A name such as `companion-fabric-mod` is fine. Do not add a README, `.gitignore` or license during repository creation because these files are already in this project.
 3. Open the new repository and choose **Add file → Upload files**.
-4. Extract this project ZIP on your computer, open the extracted `companion-mod` folder, select all its contents (including the hidden `.github` folder), and drop them into GitHub's upload page. Make sure `.github/workflows/build.yml` is included.
+4. Extract this project ZIP on your computer, open the extracted `companion-mod` folder, select all its contents (including the hidden `.github` folder), and drop them into GitHub's upload page. Make sure `.github/workflows/main.yml` is included.
 5. Commit the uploaded files to the `main` branch.
 6. Open the repository's **Actions** tab. Select **Build Companion Mod** and open the newest run. Wait until the workflow has a green check mark.
 7. At the bottom of the successful run, open **Artifacts** and download `companion-minecraft-26.1.2`.
@@ -20,15 +20,15 @@ If the run fails, open the failed run and expand the **Build mod** step. The Gra
 ## Requirements for playing
 
 - Minecraft Java Edition **26.1.2**
-- Fabric Loader **0.20.1**
-- Fabric API **0.155.4+26.1.2**
+- Fabric Loader **0.19.3**
+- Fabric API **0.155.2+26.1.2**
 - Java **25** in the Minecraft launcher/profile
 
 Copy `companion-1.0.0.jar` into the `mods` folder of the Fabric 26.1.2 client profile. Fabric API must also be installed. The mod metadata declares `environment: client`; do not install it on a dedicated server.
 
 ## Local build (optional)
 
-If you already have JDK 25 and Gradle 9.5.1 installed, run this in the project directory:
+If you already have JDK 25 and Gradle 9.9.3 installed, run this in the project directory:
 
 ```bash
 gradle --no-daemon clean build
