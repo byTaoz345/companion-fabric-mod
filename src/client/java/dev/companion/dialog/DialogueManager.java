@@ -130,7 +130,7 @@ public final class DialogueManager {
         }
 
         String resolved = applyPlaceholders(message, stats);
-        Component prefix = Component.literal("[Компаньон] ").withStyle(ChatFormatting.GOLD);
+        MutableComponent prefix = Component.literal("[Компаньон] ").withStyle(ChatFormatting.GOLD);
         Component content = Component.literal(resolved).withStyle(ChatFormatting.AQUA);
         client.gui.setOverlayMessage(prefix.append(content), false);
     }
