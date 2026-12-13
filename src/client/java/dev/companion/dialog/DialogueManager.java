@@ -10,6 +10,7 @@ import dev.companion.tracking.SessionStats;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -112,7 +113,7 @@ public final class DialogueManager {
         if (client.player == null || client.gui == null) {
             return;
         }
-        Component prefix = Component.literal("[Компаньон] ").withStyle(ChatFormatting.GOLD);
+        MutableComponent prefix = Component.literal("[Компаньон] ").withStyle(ChatFormatting.GOLD);
         Component content = Component.literal(message).withStyle(ChatFormatting.WHITE);
         client.gui.setOverlayMessage(prefix.append(content), false);
     }
