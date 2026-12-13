@@ -127,11 +127,11 @@ public final class CompanionFlightController {
             orbitAngle = (float) random.nextDouble(-Math.PI, Math.PI);
             orbitDrift = (float) random.nextDouble(-0.0018D, 0.0018D);
             bobPhase = (float) random.nextDouble(0.0D, Math.PI * 2.0D);
-            orbitRadius = targetOrbitRadius = (float) random.nextDouble(1.55D, 2.35D);
-            orbitHeight = targetOrbitHeight = (float) random.nextDouble(1.2D, 1.85D);
+            orbitRadius = targetOrbitRadius = (float) random.nextDouble(0.95D, 1.35D);
+            orbitHeight = targetOrbitHeight = (float) random.nextDouble(0.68D, 0.90D);
         } else {
-            targetOrbitRadius = (float) random.nextDouble(1.45D, 2.45D);
-            targetOrbitHeight = (float) random.nextDouble(1.2D, 1.95D);
+            targetOrbitRadius = (float) random.nextDouble(0.90D, 1.45D);
+            targetOrbitHeight = (float) random.nextDouble(0.62D, 0.95D);
             orbitDrift = (float) random.nextDouble(-0.0015D, 0.0015D);
         }
         nextTargetTick = tickCounter + random.nextLong(initial ? 220L : 280L, initial ? 360L : 520L);
