@@ -161,7 +161,7 @@ public final class DialogueManager {
 
     public static void sayRandomForTest() {
         if (!CompanionConfig.isEnabled()) {
-            showSystemMessage("Паймон відпочиває. Використай /paimon toggle.");
+            showSystemMessage("Паймон отдыхает. Используй /paimon toggle.");
             return;
         }
         List<String> all = PHRASES.values().stream().flatMap(List::stream).toList();
