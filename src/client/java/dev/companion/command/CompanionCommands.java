@@ -22,10 +22,11 @@ public final class CompanionCommands {
 
     private static void registerRoot(CommandDispatcher<FabricClientCommandSource> dispatcher, String rootName) {
         dispatcher.register(ClientCommands.literal(rootName)
+                .executes(context -> {\n                    PaimonInteractionManager.showMenu();\n                    return 1;\n                })
                 .then(ClientCommands.literal("toggle").executes(context -> {
                     boolean next = !CompanionConfig.isEnabled();
                     CompanionConfig.setEnabled(next);
-                    DialogueManager.showSystemMessage(next ? "Паймон повернулася!" : "Паймон відпочиває.");
+                    DialogueManager.showSystemMessage(next ? "Паймон вернулась!" : "Паймон отдыхает.");
                     return 1;
                 }))
                 .then(ClientCommands.literal("say").executes(context -> {
