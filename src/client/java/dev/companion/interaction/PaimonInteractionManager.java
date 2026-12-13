@@ -23,58 +23,65 @@ public final class PaimonInteractionManager {
 
     public static void perform(String action) {
         if (!CompanionConfig.isEnabled()) {
-            DialogueManager.showSystemMessage("Спочатку поклич Паймон командою /paimon toggle.");
+            DialogueManager.showSystemMessage("Сначала позови Паймон командой /paimon toggle.");
             return;
         }
 
         String animation;
         String phrase;
+        String fallback;
         float[] notes;
         switch (action) {
             case "pet" -> {
                 animation = "pet";
                 phrase = "interaction_pet";
+                fallback = "Хи-хи! Паймон нравится, когда её гладят!";
                 notes = new float[]{1.05F, 1.32F, 1.52F};
             }
             case "boop" -> {
                 animation = "boop";
                 phrase = "interaction_boop";
+                fallback = "Буп! Эй, это был нос Паймон!";
                 notes = new float[]{0.82F, 1.38F};
             }
             case "wave" -> {
                 animation = "wave";
                 phrase = "interaction_wave";
+                fallback = "Приве-е-ет! Паймон здесь!";
                 notes = new float[]{1.22F, 1.48F, 1.30F};
             }
             case "dance" -> {
                 animation = "dance";
                 phrase = "interaction_dance";
+                fallback = "Танцевальная пауза! Раз, два, три!";
                 notes = new float[]{1.00F, 1.25F, 1.50F, 1.25F};
             }
             case "hug" -> {
                 animation = "hug";
                 phrase = "interaction_hug";
+                fallback = "Обнимашки! Паймон отправляет тебе маленькие объятия!";
                 notes = new float[]{1.10F, 1.38F, 1.62F};
             }
             case "spin" -> {
                 animation = "spin";
                 phrase = "interaction_spin";
+                fallback = "Крутится-крутится! Та-дам!";
                 notes = new float[]{1.45F, 1.20F, 1.55F};
             }
             default -> {
-                DialogueManager.showSystemMessage("Не знаю такої дії. Використай /paimon menu.");
+                DialogueManager.showSystemMessage("Паймон не знает такого действия. Используй /paimon menu.");
                 return;
             }
         }
 
         CompanionFlightController.triggerInteraction(animation);
-        DialogueManager.sayForced(phrase);
+        DialogueManager.sayForced(phrase, fallback);
         playCue(notes);
     }
 
     public static void showMenu() {
-        DialogueManager.showSystemMessage("Меню Паймон: /paimon pet | boop | wave | dance | hug | spin. "
-                + "Команда /paimon help показує підказку.");
+        DialogueManager.showSystemMessage("Команды Паймон: /paimon pet — погладить; /paimon boop — буп; "
+                + "/paimon wave — помахать; /paimon dance — танцевать; /paimon hug — обнять; /paimon spin — вращение.");
         playCue(new float[]{1.15F, 1.42F, 1.62F});
     }
 
