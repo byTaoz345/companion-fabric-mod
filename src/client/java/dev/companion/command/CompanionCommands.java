@@ -22,7 +22,10 @@ public final class CompanionCommands {
 
     private static void registerRoot(CommandDispatcher<FabricClientCommandSource> dispatcher, String rootName) {
         dispatcher.register(ClientCommands.literal(rootName)
-                .executes(context -> {\n                    PaimonInteractionManager.showMenu();\n                    return 1;\n                })
+                .executes(context -> {
+                    PaimonInteractionManager.showMenu();
+                    return 1;
+                })
                 .then(ClientCommands.literal("toggle").executes(context -> {
                     boolean next = !CompanionConfig.isEnabled();
                     CompanionConfig.setEnabled(next);
