@@ -24,9 +24,7 @@ public final class CompanionRenderer {
 
     private static void render(LevelRenderContext context) {
         CompanionFlightController.RenderState state = CompanionFlightController.getRenderState();
-        if (state == null) {
-            return;
-        }
+        if (state == null) return;
 
         Vec3 cameraPosition = context.levelState().cameraRenderState.pos;
         Vec3 relative = state.position().subtract(cameraPosition);
@@ -35,10 +33,9 @@ public final class CompanionRenderer {
         poseStack.pushPose();
         poseStack.translate(relative.x, relative.y, relative.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.yaw()));
-        // The previous scale made the model noticeably tiny beside the player.
         poseStack.scale(0.15F, -0.15F, 0.15F);
 
-        MODEL.animate(state.age(), state.interaction(), state.interactionProgress());
+        MODEL.animate(state.age(), state.interaction(), state.interactionProgress(), state.movementAmount());
         context.submitNodeCollector().submitModelPart(
                 MODEL.root(),
                 poseStack,
