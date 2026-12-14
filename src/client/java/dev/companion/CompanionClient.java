@@ -1,8 +1,10 @@
 package dev.companion;
 
+import dev.companion.audio.CompanionSoundManager;
 import dev.companion.command.CompanionCommands;
 import dev.companion.config.CompanionConfig;
 import dev.companion.dialog.DialogueManager;
+import dev.companion.interaction.CompanionInteractionController;
 import dev.companion.render.CompanionFlightController;
 import dev.companion.render.CompanionRenderer;
 import dev.companion.tracking.PlayerContextTracker;
@@ -18,11 +20,12 @@ public final class CompanionClient implements ClientModInitializer {
     public void onInitializeClient() {
         CompanionConfig.load();
         DialogueManager.load();
+        CompanionSoundManager.register();
         CompanionFlightController.register();
         CompanionRenderer.register();
+        CompanionInteractionController.register();
         PlayerContextTracker.register();
         CompanionCommands.register();
-
-        LOGGER.info("Companion client mod initialized.");
+        LOGGER.info("Paimon client companion initialized.");
     }
 }

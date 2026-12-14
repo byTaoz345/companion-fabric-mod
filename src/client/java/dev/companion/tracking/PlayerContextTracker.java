@@ -25,6 +25,10 @@ public final class PlayerContextTracker {
     private static boolean previousNight;
     private static boolean previousRain;
     private static boolean previousThunder;
+    private static boolean previousSprinting;
+    private static boolean previousSwimming;
+    private static boolean previousFallFlying;
+    private static boolean previousOnGround;
     private static String previousDimension;
     private static long lastServerSampleAt;
     private static long lastPeriodicAt = System.currentTimeMillis();
@@ -54,6 +58,10 @@ public final class PlayerContextTracker {
         boolean night = isNight(client.level.getDefaultClockTime());
         boolean rain = client.level.isRaining();
         boolean thunder = client.level.isThundering();
+        boolean sprinting = player.isSprinting();
+        boolean swimming = player.isSwimming();
+        boolean fallFlying = player.isFallFlying();
+        boolean onGround = player.onGround();
         String dimension = dimensionName(client.level);
 
         STATS.health = health;
@@ -69,6 +77,10 @@ public final class PlayerContextTracker {
             previousNight = night;
             previousRain = rain;
             previousThunder = thunder;
+            previousSprinting = sprinting;
+            previousSwimming = swimming;
+            previousFallFlying = fallFlying;
+            previousOnGround = onGround;
             previousDimension = dimension;
             initialized = true;
             lastPeriodicAt = now;
@@ -108,11 +120,22 @@ public final class PlayerContextTracker {
             handleDamage(player);
         }
 
+        if (sprinting && !previousSprinting) DialogueManager.say("sprint", true);
+        if (swimming && !previousSwimming) DialogueManager.say("swimming", true);
+        if (fallFlying && !previousFallFlying) DialogueManager.say("flight", true);
+        if (!onGround && previousOnGround && player.getDeltaMovement().y > 0.12D) {
+            DialogueManager.say("jump", true);
+        }
+
         previousHealth = health;
         previousHunger = hunger;
         previousNight = night;
         previousRain = rain;
         previousThunder = thunder;
+        previousSprinting = sprinting;
+        previousSwimming = swimming;
+        previousFallFlying = fallFlying;
+        previousOnGround = onGround;
         previousDimension = dimension;
 
         if (now - lastServerSampleAt >= 2_000L) {

@@ -108,6 +108,10 @@ public final class DialogueManager {
         lastReactiveAtMillis = System.currentTimeMillis();
     }
 
+    public static long getLastReactiveAtMillis() {
+        return lastReactiveAtMillis;
+    }
+
     public static void showSystemMessage(String message) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.gui == null) {
