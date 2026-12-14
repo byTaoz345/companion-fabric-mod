@@ -7,6 +7,7 @@ public final class SessionStats {
     public int diamondsMined;
     public int ancientDebrisMined;
     public int damageEvents;
+    public int blocksMined;
 
     public int lastDeathX;
     public int lastDeathY;

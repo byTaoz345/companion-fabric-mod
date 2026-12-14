@@ -19,6 +19,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /** Local entity-like interactions. No server entity or custom packet is created. */
 public final class CompanionInteractionController {
     private static String animation = "IDLE";
+    private static long animationStartedAt;
     private static long animationUntil;
     private static long ticks;
     private static long nextAutonomousTick;
@@ -39,8 +40,9 @@ public final class CompanionInteractionController {
         if (!CompanionConfig.shouldShowCompanion() || !isLookingAtCompanion(player, occluder)) return false;
         if (ticks - lastHitTick > 8L) {
             lastHitTick = ticks;
-            perform("HURT", "hit", 42);
+            perform("HURT", "hit", 44);
         }
+        // Stop the vanilla attack only when the crosshair is on Paimon.
         return true;
     }
 
@@ -51,7 +53,7 @@ public final class CompanionInteractionController {
         Minecraft client = Minecraft.getInstance();
         if (player != client.player || !CompanionConfig.shouldShowCompanion()) return InteractionResult.PASS;
         if (isLookingAtCompanion(client.player, hit.getLocation())) {
-            perform("PET", "pet", 58);
+            perform("PET", "pet", 64);
             return InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
@@ -64,7 +66,7 @@ public final class CompanionInteractionController {
         if (player != client.player || !CompanionConfig.shouldShowCompanion()) return InteractionResult.PASS;
         Vec3 occluder = client.hitResult instanceof BlockHitResult blockHit ? blockHit.getLocation() : null;
         if (isLookingAtCompanion(client.player, occluder)) {
-            perform("PET", "pet", 58);
+            perform("PET", "pet", 64);
             return InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
@@ -87,10 +89,23 @@ public final class CompanionInteractionController {
     }
 
     public static void perform(String animationName, String phraseCategory, int durationTicks) {
+        if (!CompanionConfig.isEnabled()) {
+            DialogueManager.showSystemMessage("Сначала позови Паймон командой /paimon toggle.");
+            return;
+        }
         animation = animationName;
-        animationUntil = ticks + durationTicks;
-        if (phraseCategory != null && !phraseCategory.isBlank()) DialogueManager.sayNow(phraseCategory);
-        else CompanionSoundManager.playUiClick();
+        animationStartedAt = ticks;
+        animationUntil = ticks + Math.max(1, durationTicks);
+        if (phraseCategory != null && !phraseCategory.isBlank()) {
+            DialogueManager.sayNow(phraseCategory, "Паймон пока не придумала, что сказать.");
+        } else {
+            CompanionSoundManager.playUiClick();
+        }
+    }
+
+    public static void showMenu() {
+        DialogueManager.showSystemMessage("Команды Паймон: /paimon pet — погладить; /paimon boop — буп; "
+                + "/paimon wave — помахать; /paimon dance — танцевать; /paimon hug — обнять; /paimon spin — вращение.");
     }
 
     private static void tick(Minecraft client) {
@@ -118,16 +133,21 @@ public final class CompanionInteractionController {
         if (ticks >= nextAutonomousTick && client.screen == null && ticks >= animationUntil) {
             ThreadLocalRandom random = ThreadLocalRandom.current();
             switch (random.nextInt(4)) {
-                case 0 -> perform("BORED", "bored", 105);
-                case 1 -> perform("WAVE", "wave", 82);
-                case 2 -> perform("DANCE", "dance", 135);
-                default -> perform("SPIN", "spin", 95);
+                case 0 -> perform("BORED", "bored", 110);
+                case 1 -> perform("WAVE", "wave", 90);
+                case 2 -> perform("DANCE", "dance", 145);
+                default -> perform("SPIN", "spin", 105);
             }
             nextAutonomousTick = ticks + random.nextLong(2_200L, 3_900L);
         }
     }
 
     public static String getAnimation() {
-        return ticks <= animationUntil ? animation : "IDLE";
+        return ticks < animationUntil ? animation : "IDLE";
+    }
+
+    public static float getAnimationProgress() {
+        long duration = Math.max(1L, animationUntil - animationStartedAt);
+        return Math.max(0.0F, Math.min(1.0F, (float) (ticks - animationStartedAt) / duration));
     }
 }

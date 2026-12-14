@@ -218,7 +218,7 @@ public final class CompanionModel {
         return parts.get(originalPath);
     }
 
-    public void animate(float age, float headYaw, float headPitch, float speed, String action) {
+    public void animate(float age, float headYaw, float headPitch, float speed, String action, float progress) {
         for (Map.Entry<String, float[]> entry : baseRotations.entrySet()) {
             ModelPart part = parts.get(entry.getKey());
             float[] base = entry.getValue();
@@ -274,44 +274,49 @@ public final class CompanionModel {
 
         animateHair(age, speed);
         String mode = action == null ? "IDLE" : action;
+        float actionPulse = (float) Math.sin(Math.PI * Math.max(0.0F, Math.min(1.0F, progress)));
         switch (mode) {
             case "PET" -> {
-                if (head != null) head.zRot -= 0.16F + (float) Math.sin(age * 0.35F) * 0.04F;
-                if (leftArm != null) leftArm.zRot -= 0.10F;
-                if (rightArm != null) rightArm.zRot += 0.10F;
+                if (head != null) head.zRot -= 0.16F * actionPulse;
+                if (leftArm != null) leftArm.zRot -= 0.10F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.24F * actionPulse;
+            }
+            case "BOOP" -> {
+                if (head != null) head.xRot += 0.28F * actionPulse;
+                if (body != null) body.y -= 0.16F * actionPulse;
             }
             case "HURT" -> {
-                if (body != null) body.zRot += (float) Math.sin(age * 0.9F) * 0.12F;
-                if (head != null) head.xRot += 0.28F;
-                if (leftArm != null) leftArm.zRot -= 0.22F;
-                if (rightArm != null) rightArm.zRot += 0.22F;
+                if (body != null) body.zRot += (float) Math.sin(age * 0.9F) * 0.12F * actionPulse;
+                if (head != null) head.xRot += 0.28F * actionPulse;
+                if (leftArm != null) leftArm.zRot -= 0.22F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.22F * actionPulse;
             }
             case "WAVE" -> {
-                if (rightArm != null) rightArm.zRot -= 0.65F + (float) Math.sin(age * 0.48F) * 0.24F;
+                if (rightArm != null) rightArm.zRot -= (0.65F + (float) Math.sin(age * 0.48F) * 0.24F) * actionPulse;
             }
             case "DANCE" -> {
-                if (body != null) body.zRot += (float) Math.sin(age * 0.27F) * 0.18F;
-                if (leftArm != null) leftArm.zRot += 0.42F + (float) Math.sin(age * 0.32F) * 0.3F;
-                if (rightArm != null) rightArm.zRot -= 0.42F + (float) Math.cos(age * 0.32F) * 0.3F;
-                if (leftLeg != null) leftLeg.xRot += (float) Math.sin(age * 0.33F) * 0.35F;
-                if (rightLeg != null) rightLeg.xRot -= (float) Math.sin(age * 0.33F) * 0.35F;
+                if (body != null) body.zRot += (float) Math.sin(age * 0.27F) * 0.18F * actionPulse;
+                if (leftArm != null) leftArm.zRot += (0.42F + (float) Math.sin(age * 0.32F) * 0.3F) * actionPulse;
+                if (rightArm != null) rightArm.zRot -= (0.42F + (float) Math.cos(age * 0.32F) * 0.3F) * actionPulse;
+                if (leftLeg != null) leftLeg.xRot += (float) Math.sin(age * 0.33F) * 0.35F * actionPulse;
+                if (rightLeg != null) rightLeg.xRot -= (float) Math.sin(age * 0.33F) * 0.35F * actionPulse;
             }
             case "SPIN" -> {
                 if (body != null) {
-                    body.yRot += age * 0.08F;
-                    body.y += (float) Math.abs(Math.sin(age * 0.32F)) * 0.20F;
+                    body.yRot += progress * (float) (Math.PI * 2.0D);
+                    body.y += (float) Math.abs(Math.sin(age * 0.32F)) * 0.20F * actionPulse;
                 }
-                if (leftArm != null) leftArm.zRot += 0.5F;
-                if (rightArm != null) rightArm.zRot -= 0.5F;
+                if (leftArm != null) leftArm.zRot += 0.5F * actionPulse;
+                if (rightArm != null) rightArm.zRot -= 0.5F * actionPulse;
             }
             case "BORED" -> {
-                if (head != null) head.zRot += 0.18F;
-                if (leftArm != null) leftArm.xRot += 0.28F;
+                if (head != null) head.zRot += 0.18F * actionPulse;
+                if (leftArm != null) leftArm.xRot += 0.28F * actionPulse;
             }
             case "HUG" -> {
-                if (leftArm != null) leftArm.zRot -= 0.48F;
-                if (rightArm != null) rightArm.zRot += 0.48F;
-                if (head != null) head.xRot += 0.12F;
+                if (leftArm != null) leftArm.zRot -= 0.48F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.48F * actionPulse;
+                if (head != null) head.xRot += 0.12F * actionPulse;
             }
             default -> { }
         }

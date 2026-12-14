@@ -35,7 +35,7 @@ public final class CompanionRenderer {
         // is approximately two blocks tall and noticeably larger than the former model.
         poseStack.scale(0.052F, -0.052F, 0.052F);
 
-        MODEL.animate(state.age(), state.headYaw(), state.headPitch(), state.speed(), state.animation());
+        MODEL.animate(state.age(), state.headYaw(), state.headPitch(), state.speed(), state.animation(), state.interactionProgress());
         context.submitNodeCollector().submitModelPart(
                 MODEL.root(), poseStack, RenderTypes.entityCutout(TEXTURE),
                 LightCoordsUtil.FULL_BRIGHT, 0, null);

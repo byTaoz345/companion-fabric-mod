@@ -13,9 +13,11 @@ Install the JAR in the client's `mods` folder together with Fabric API. This mod
 
 ## Commands
 
+- `/paimon` or `/paimon menu` — show the interaction command menu.
 - `/paimon toggle` — enable or disable Paimon.
 - `/paimon say` — play a random dialogue line.
 - `/paimon pet` — pet her.
+- `/paimon boop` — give her a gentle nose boop.
 - `/paimon hug` — hug.
 - `/paimon wave` — wave.
 - `/paimon dance` — dance.
@@ -26,7 +28,7 @@ Install the JAR in the client's `mods` folder together with Fabric API. This mod
 
 Look at Paimon and left-click to bonk her; she reacts with an annoyed line and a short hurt animation. Right-click her to pet her; she responds happily. The local hit volume checks for a closer block hit so interactions do not pass through walls. Opening and closing interfaces can trigger short retro sound cues and dialogue.
 
-Paimon also acts on her own: after a randomized interval she may wave, dance, spin or complain that she is bored. Context tracking reacts to sprinting, swimming, jumping, elytra flight, damage, low health, hunger, valuable ore, weather, night and dimension changes. Phrases are stored in `.minecraft/config/companion/phrases.json`, so they can be edited.
+Paimon also acts on her own: after a randomized interval she may wave, dance, spin or complain that she is bored. Context tracking reacts to sprinting, swimming, jumping, crouching, using an item, elytra flight, damage, low health, hunger, mining progress, valuable ore, weather, night and dimension changes. Phrases are stored in `.minecraft/config/companion/phrases.json`. New bundled phrases are merged into an existing file without deleting your edited lines or custom categories.
 
 ## Multiplayer limitation
 

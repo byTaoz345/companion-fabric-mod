@@ -1,6 +1,5 @@
 package dev.companion.tracking;
 
-import dev.companion.CompanionClient;
 import dev.companion.config.CompanionConfig;
 import dev.companion.dialog.DialogueManager;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -27,14 +26,15 @@ public final class PlayerContextTracker {
     private static boolean previousThunder;
     private static boolean previousSprinting;
     private static boolean previousSwimming;
-    private static boolean previousFallFlying;
+    private static boolean previousGliding;
+    private static boolean previousCrouching;
+    private static boolean previousUsingItem;
     private static boolean previousOnGround;
     private static String previousDimension;
     private static long lastServerSampleAt;
     private static long lastPeriodicAt = System.currentTimeMillis();
 
-    private PlayerContextTracker() {
-    }
+    private PlayerContextTracker() { }
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(PlayerContextTracker::tick);
@@ -59,8 +59,10 @@ public final class PlayerContextTracker {
         boolean rain = client.level.isRaining();
         boolean thunder = client.level.isThundering();
         boolean sprinting = player.isSprinting();
-        boolean swimming = player.isSwimming();
-        boolean fallFlying = player.isFallFlying();
+        boolean swimming = player.isInWater();
+        boolean gliding = player.isFallFlying();
+        boolean crouching = player.isCrouching();
+        boolean usingItem = player.isUsingItem();
         boolean onGround = player.onGround();
         String dimension = dimensionName(client.level);
 
@@ -79,7 +81,9 @@ public final class PlayerContextTracker {
             previousThunder = thunder;
             previousSprinting = sprinting;
             previousSwimming = swimming;
-            previousFallFlying = fallFlying;
+            previousGliding = gliding;
+            previousCrouching = crouching;
+            previousUsingItem = usingItem;
             previousOnGround = onGround;
             previousDimension = dimension;
             initialized = true;
@@ -100,32 +104,23 @@ public final class PlayerContextTracker {
             DialogueManager.say("low_hp", true);
         }
 
-        if (hunger <= 6 && previousHunger > 6) {
-            DialogueManager.say("low_hunger", true);
-        }
-
-        if (night && !previousNight) {
-            DialogueManager.say("night", true);
-        }
-
+        if (hunger <= 6 && previousHunger > 6) DialogueManager.say("low_hunger", true);
+        if (night && !previousNight) DialogueManager.say("night", true);
         if (dimension != null && previousDimension != null && !dimension.equals(previousDimension)) {
             DialogueManager.say("dimension", true);
         }
-
-        if ((rain && !previousRain) || (thunder && !previousThunder)) {
-            DialogueManager.say("rain", true);
-        }
-
-        if (health < previousHealth - 0.01F && health > 0.0F) {
-            handleDamage(player);
-        }
+        if ((rain && !previousRain) || (thunder && !previousThunder)) DialogueManager.say("rain", true);
 
         if (sprinting && !previousSprinting) DialogueManager.say("sprint", true);
-        if (swimming && !previousSwimming) DialogueManager.say("swimming", true);
-        if (fallFlying && !previousFallFlying) DialogueManager.say("flight", true);
-        if (!onGround && previousOnGround && player.getDeltaMovement().y > 0.12D) {
+        if (swimming && !previousSwimming) DialogueManager.say("swim", true);
+        if (gliding && !previousGliding) DialogueManager.say("elytra", true);
+        if (crouching && !previousCrouching) DialogueManager.say("sneak", true);
+        if (usingItem && !previousUsingItem) DialogueManager.say("using_item", true);
+        if (!onGround && previousOnGround && player.getDeltaMovement().y > 0.20D) {
             DialogueManager.say("jump", true);
         }
+
+        if (health < previousHealth - 0.01F && health > 0.0F) handleDamage(player);
 
         previousHealth = health;
         previousHunger = hunger;
@@ -134,13 +129,13 @@ public final class PlayerContextTracker {
         previousThunder = thunder;
         previousSprinting = sprinting;
         previousSwimming = swimming;
-        previousFallFlying = fallFlying;
+        previousGliding = gliding;
+        previousCrouching = crouching;
+        previousUsingItem = usingItem;
         previousOnGround = onGround;
         previousDimension = dimension;
 
-        if (now - lastServerSampleAt >= 2_000L) {
-            sampleServer(client, player, now);
-        }
+        if (now - lastServerSampleAt >= 2_000L) sampleServer(client, player, now);
 
         if (now - lastPeriodicAt >= CompanionConfig.getPeriodicIntervalSeconds() * 1_000L
                 && now - DialogueManager.getLastReactiveAtMillis() >= 20_000L) {
@@ -161,9 +156,7 @@ public final class PlayerContextTracker {
         Entity attacker = source == null ? null : source.getEntity();
         if (attacker != null) {
             STATS.lastAttacker = attacker.getName().getString();
-            if (attacker instanceof Player) {
-                STATS.lastAttacker = "игрок " + STATS.lastAttacker;
-            }
+            if (attacker instanceof Player) STATS.lastAttacker = "игрок " + STATS.lastAttacker;
         } else if (source != null) {
             STATS.lastAttacker = source.type().msgId();
         } else {
@@ -173,12 +166,10 @@ public final class PlayerContextTracker {
     }
 
     private static void onBlockBroken(net.minecraft.client.multiplayer.ClientLevel level,
-                                      LocalPlayer player,
-                                      BlockPos pos,
-                                      BlockState state) {
-        if (!CompanionConfig.isEnabled() || Minecraft.getInstance().player != player) {
-            return;
-        }
+                                      LocalPlayer player, BlockPos pos, BlockState state) {
+        if (!CompanionConfig.isEnabled() || Minecraft.getInstance().player != player) return;
+        STATS.blocksMined++;
+        if (STATS.blocksMined % 24 == 0) DialogueManager.say("mining", true);
 
         if (state.is(Blocks.DIAMOND_ORE) || state.is(Blocks.DEEPSLATE_DIAMOND_ORE)) {
             STATS.diamondsMined++;
@@ -216,15 +207,9 @@ public final class PlayerContextTracker {
     }
 
     private static String dimensionName(Level level) {
-        if (level.dimension().equals(Level.OVERWORLD)) {
-            return "Верхний мир";
-        }
-        if (level.dimension().equals(Level.NETHER)) {
-            return "Незер";
-        }
-        if (level.dimension().equals(Level.END)) {
-            return "Энд";
-        }
+        if (level.dimension().equals(Level.OVERWORLD)) return "Верхний мир";
+        if (level.dimension().equals(Level.NETHER)) return "Незер";
+        if (level.dimension().equals(Level.END)) return "Энд";
         return level.dimension().toString();
     }
 

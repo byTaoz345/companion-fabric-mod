@@ -14,13 +14,16 @@ public final class CompanionCommands {
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             registerRoot(dispatcher, "paimon");
-            // Keep the former command root as a backward-compatible alias.
             registerRoot(dispatcher, "companion");
         });
     }
 
     private static void registerRoot(CommandDispatcher<FabricClientCommandSource> dispatcher, String rootName) {
         dispatcher.register(ClientCommands.literal(rootName)
+                .executes(context -> {
+                    CompanionInteractionController.showMenu();
+                    return 1;
+                })
                 .then(ClientCommands.literal("toggle").executes(context -> {
                     boolean next = !CompanionConfig.isEnabled();
                     CompanionConfig.setEnabled(next);
@@ -31,24 +34,32 @@ public final class CompanionCommands {
                     DialogueManager.sayRandomForTest();
                     return 1;
                 }))
+                .then(ClientCommands.literal("menu").executes(context -> {
+                    CompanionInteractionController.showMenu();
+                    return 1;
+                }))
                 .then(ClientCommands.literal("pet").executes(context -> {
-                    CompanionInteractionController.perform("PET", "pet", 58);
+                    CompanionInteractionController.perform("PET", "pet", 64);
+                    return 1;
+                }))
+                .then(ClientCommands.literal("boop").executes(context -> {
+                    CompanionInteractionController.perform("BOOP", "boop", 40);
                     return 1;
                 }))
                 .then(ClientCommands.literal("hug").executes(context -> {
-                    CompanionInteractionController.perform("HUG", "hug", 72);
+                    CompanionInteractionController.perform("HUG", "hug", 76);
                     return 1;
                 }))
                 .then(ClientCommands.literal("wave").executes(context -> {
-                    CompanionInteractionController.perform("WAVE", "wave", 82);
+                    CompanionInteractionController.perform("WAVE", "wave", 90);
                     return 1;
                 }))
                 .then(ClientCommands.literal("dance").executes(context -> {
-                    CompanionInteractionController.perform("DANCE", "dance", 135);
+                    CompanionInteractionController.perform("DANCE", "dance", 145);
                     return 1;
                 }))
                 .then(ClientCommands.literal("spin").executes(context -> {
-                    CompanionInteractionController.perform("SPIN", "spin", 95);
+                    CompanionInteractionController.perform("SPIN", "spin", 105);
                     return 1;
                 })));
     }

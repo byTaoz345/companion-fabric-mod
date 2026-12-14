@@ -50,11 +50,12 @@ public final class CompanionSoundManager {
 
     private static float[] pattern(String category) {
         return switch (category) {
-            case "pet", "hug" -> new float[]{1.12F, 1.34F, 1.58F, 1.42F};
+            case "pet", "hug", "interaction_pet" -> new float[]{1.12F, 1.34F, 1.58F, 1.42F};
+            case "boop", "interaction_boop" -> new float[]{0.82F, 1.38F};
             case "hit", "damage" -> new float[]{0.62F, 0.48F, 0.72F};
             case "bored", "gui_close" -> new float[]{0.84F, 0.72F, 0.92F};
-            case "wave", "gui_open" -> new float[]{1.0F, 1.22F, 1.48F};
-            case "dance", "spin" -> new float[]{1.18F, 1.48F, 1.68F, 1.34F, 1.58F};
+            case "wave", "gui_open", "interaction_wave" -> new float[]{1.0F, 1.22F, 1.48F};
+            case "dance", "spin", "interaction_dance", "interaction_spin" -> new float[]{1.18F, 1.48F, 1.68F, 1.34F, 1.58F};
             default -> new float[]{0.92F, 1.14F, 1.32F};
         };
     }
