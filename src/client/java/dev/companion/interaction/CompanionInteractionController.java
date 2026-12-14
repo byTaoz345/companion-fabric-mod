@@ -24,6 +24,7 @@ public final class CompanionInteractionController {
     private static long ticks;
     private static long nextAutonomousTick;
     private static long lastHitTick = -100L;
+    private static long speakingUntil;
     private static Object lastScreen;
 
     private CompanionInteractionController() { }
@@ -88,6 +89,14 @@ public final class CompanionInteractionController {
         return closest.distanceToSqr(center) <= 0.88D * 0.88D;
     }
 
+    public static void notifyDialogue() {
+        speakingUntil = Math.max(speakingUntil, ticks + 42L);
+    }
+
+    public static boolean isSpeaking() {
+        return ticks < speakingUntil;
+    }
+
     public static void perform(String animationName, String phraseCategory, int durationTicks) {
         if (!CompanionConfig.isEnabled()) {
             DialogueManager.showSystemMessage("Сначала позови Паймон командой /paimon toggle.");
@@ -105,7 +114,8 @@ public final class CompanionInteractionController {
 
     public static void showMenu() {
         DialogueManager.showSystemMessage("Команды Паймон: /paimon pet — погладить; /paimon boop — буп; "
-                + "/paimon wave — помахать; /paimon dance — танцевать; /paimon hug — обнять; /paimon spin — вращение.");
+                + "/paimon wave — помахать; /paimon dance — танцевать; /paimon hug — обнять; "
+                + "/paimon spin — вращение; /paimon cheer — радоваться; /paimon curious — осмотреться.");
     }
 
     private static void tick(Minecraft client) {
@@ -128,17 +138,20 @@ public final class CompanionInteractionController {
         }
 
         if (nextAutonomousTick == 0L) {
-            nextAutonomousTick = ticks + ThreadLocalRandom.current().nextLong(2_200L, 3_900L);
+            nextAutonomousTick = ticks + ThreadLocalRandom.current().nextLong(1_500L, 3_001L);
         }
         if (ticks >= nextAutonomousTick && client.screen == null && ticks >= animationUntil) {
             ThreadLocalRandom random = ThreadLocalRandom.current();
-            switch (random.nextInt(4)) {
+            switch (random.nextInt(7)) {
                 case 0 -> perform("BORED", "bored", 110);
                 case 1 -> perform("WAVE", "wave", 90);
                 case 2 -> perform("DANCE", "dance", 145);
-                default -> perform("SPIN", "spin", 105);
+                case 3 -> perform("SPIN", "spin", 105);
+                case 4 -> perform("CURIOUS", "curious", 100);
+                case 5 -> perform("YAWN", "yawn", 105);
+                default -> perform("SULK", "idle_wave", 86);
             }
-            nextAutonomousTick = ticks + random.nextLong(2_200L, 3_900L);
+            nextAutonomousTick = ticks + random.nextLong(1_500L, 3_001L);
         }
     }
 

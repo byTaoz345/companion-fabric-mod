@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import dev.companion.CompanionClient;
 import dev.companion.audio.CompanionSoundManager;
 import dev.companion.config.CompanionConfig;
+import dev.companion.interaction.CompanionInteractionController;
 import dev.companion.tracking.PlayerContextTracker;
 import dev.companion.tracking.SessionStats;
 import net.minecraft.ChatFormatting;
@@ -185,6 +186,7 @@ public final class DialogueManager {
         Component content = Component.literal(resolved).withStyle(ChatFormatting.AQUA);
         client.gui.setOverlayMessage(prefix.append(content), false);
         CompanionSoundManager.playVoice(category);
+        CompanionInteractionController.notifyDialogue();
     }
 
     private static String applyPlaceholders(String text, SessionStats stats) {

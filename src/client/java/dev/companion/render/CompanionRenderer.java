@@ -30,14 +30,15 @@ public final class CompanionRenderer {
         PoseStack poseStack = context.poseStack();
         poseStack.pushPose();
         poseStack.translate(relative.x, relative.y, relative.z);
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0F - state.yaw()));
-        // Mimodel coordinates are authored in pixels. At 0.052 scale the imported rig
-        // is approximately two blocks tall and noticeably larger than the former model.
-        poseStack.scale(0.052F, -0.052F, 0.052F);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-state.yaw()));
+        // The imported atlas rig is pixel-based; a 0.060 scale gives Paimon a little
+        // more presence while keeping the proportions from the supplied model.
+        poseStack.scale(0.060F, -0.060F, 0.060F);
 
-        MODEL.animate(state.age(), state.headYaw(), state.headPitch(), state.speed(), state.animation(), state.interactionProgress());
+        MODEL.animate(state.age(), state.headYaw(), state.headPitch(), state.speed(),
+                state.animation(), state.interactionProgress(), state.speaking());
         context.submitNodeCollector().submitModelPart(
-                MODEL.root(), poseStack, RenderTypes.entityCutout(TEXTURE),
+                MODEL.root(), poseStack, RenderTypes.entityCutoutNoCull(TEXTURE),
                 LightCoordsUtil.FULL_BRIGHT, 0, null);
         poseStack.popPose();
     }

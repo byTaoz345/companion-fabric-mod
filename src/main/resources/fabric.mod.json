@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "companion",
   "version": "${version}",
-  "name": "Paimon Companion",
+  "name": "Паймон — живой компаньон",
   "description": "Client-side Paimon companion with an imported animated model, interactions and retro voice chirps.",
   "authors": [
     "Companion Dev"

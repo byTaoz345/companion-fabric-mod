@@ -31,6 +31,8 @@ public final class CompanionModel {
     private final Map<String, float[]> scales = new HashMap<>();
     private final Map<String, float[]> baseRotations = new HashMap<>();
     private final Map<String, ModelPart> parts = new HashMap<>();
+    private ModelPart eyeLeft, eyeRight, pupilLeft, pupilRight, shineLeft, shineRight;
+    private ModelPart eyelidLeft, eyelidRight, mouthClosed, mouthOpen, mouthTongue;
     private float bodyBaseY;
 
     public CompanionModel() {
@@ -69,6 +71,20 @@ public final class CompanionModel {
             }
             ModelPart bodyPart = resolve("/Body");
             this.bodyBaseY = bodyPart == null ? 0.0F : bodyPart.y;
+            ModelPart face = resolve(HEAD_PATH);
+            if (face != null) {
+                eyeLeft = face.getChild("face_eye_left");
+                eyeRight = face.getChild("face_eye_right");
+                pupilLeft = face.getChild("face_pupil_left");
+                pupilRight = face.getChild("face_pupil_right");
+                shineLeft = face.getChild("face_shine_left");
+                shineRight = face.getChild("face_shine_right");
+                eyelidLeft = face.getChild("face_eyelid_left");
+                eyelidRight = face.getChild("face_eyelid_right");
+                mouthClosed = face.getChild("face_mouth");
+                mouthOpen = face.getChild("face_mouth_open");
+                mouthTongue = face.getChild("face_mouth_tongue");
+            }
         } catch (Exception exception) {
             throw new IllegalStateException("Could not build Paimon's imported model", exception);
         }
@@ -173,7 +189,11 @@ public final class CompanionModel {
         addFaceCube(head, atlas, "shine_right", "#FFFFFF", 3.0F, 7.2F, 8.42F, 1.0F, 1.0F, 0.1F);
         addFaceCube(head, atlas, "cheek_left", "#F3A6B7", -6.0F, 3.0F, 8.24F, 1.1F, 0.65F, 0.1F);
         addFaceCube(head, atlas, "cheek_right", "#F3A6B7", 5.0F, 3.0F, 8.24F, 1.1F, 0.65F, 0.1F);
+        addFaceCube(head, atlas, "eyelid_left", "#1B477B", -5.5F, 4.45F, 8.48F, 3.2F, 0.42F, 0.16F);
+        addFaceCube(head, atlas, "eyelid_right", "#1B477B", 2.3F, 4.45F, 8.48F, 3.2F, 0.42F, 0.16F);
         addFaceCube(head, atlas, "mouth", "#6B3551", -0.45F, 2.9F, 8.25F, 0.9F, 0.4F, 0.1F);
+        addFaceCube(head, atlas, "mouth_open", "#6B3551", -0.72F, 2.25F, 8.42F, 1.44F, 1.35F, 0.14F);
+        addFaceCube(head, atlas, "mouth_tongue", "#F3A6B7", -0.36F, 2.28F, 8.58F, 0.72F, 0.32F, 0.08F);
     }
 
     private void addFaceCube(PartDefinition parent, JsonObject atlas, String name, String color,
@@ -219,6 +239,11 @@ public final class CompanionModel {
     }
 
     public void animate(float age, float headYaw, float headPitch, float speed, String action, float progress) {
+        animate(age, headYaw, headPitch, speed, action, progress, false);
+    }
+
+    public void animate(float age, float headYaw, float headPitch, float speed,
+                        String action, float progress, boolean speaking) {
         for (Map.Entry<String, float[]> entry : baseRotations.entrySet()) {
             ModelPart part = parts.get(entry.getKey());
             float[] base = entry.getValue();
@@ -238,20 +263,35 @@ public final class CompanionModel {
         ModelPart leftLeg = part("/Left Leg");
         ModelPart rightLeg = part("/Right Leg");
 
-        float bob = (float) Math.sin(age * 0.11F) * 0.22F;
-        float sway = (float) Math.sin(age * 0.075F);
+        float bob = (float) Math.sin(age * 0.105F) * 0.31F;
+        float sway = (float) Math.sin(age * 0.068F);
         float flutter = (float) Math.sin(age * 0.19F);
+        int blinkFrame = Math.floorMod((int) (age + 8.0F * Math.sin(age * 0.003F)), 148);
+        boolean blinking = blinkFrame >= 142 || (blinkFrame >= 116 && blinkFrame <= 118);
+        boolean yawning = "YAWN".equals(action);
+        boolean mouthMoving = yawning || (speaking && Math.floorMod((int) age, 9) < 5);
+        setVisible(eyeLeft, !blinking);
+        setVisible(eyeRight, !blinking);
+        setVisible(pupilLeft, !blinking);
+        setVisible(pupilRight, !blinking);
+        setVisible(shineLeft, !blinking);
+        setVisible(shineRight, !blinking);
+        setVisible(eyelidLeft, blinking);
+        setVisible(eyelidRight, blinking);
+        setVisible(mouthClosed, !mouthMoving);
+        setVisible(mouthOpen, mouthMoving);
+        setVisible(mouthTongue, yawning);
         if (body != null) {
             float[] base = baseRotations.get("/Body");
             body.y = bodyBaseY + bob;
-            body.zRot = base[2] + sway * (0.035F + speed * 0.08F);
+            body.zRot = base[2] + sway * (0.052F + speed * 0.10F);
             body.yRot = base[1] + (float) Math.sin(age * 0.045F) * 0.04F;
         }
         if (head != null) {
             float[] base = baseRotations.get(HEAD_PATH);
             head.yRot = base[1] + headYaw + (float) Math.sin(age * 0.06F) * 0.035F;
             head.xRot = base[0] + headPitch + (float) Math.sin(age * 0.08F) * 0.025F;
-            head.zRot = base[2] + (float) Math.sin(age * 0.035F) * 0.035F;
+            head.zRot = base[2] + (float) Math.sin(age * 0.037F) * 0.052F;
         }
         if (leftArm != null && rightArm != null) {
             float[] l = baseRotations.get("/Body/Left Arm");
@@ -263,12 +303,15 @@ public final class CompanionModel {
         }
         if (cape != null) {
             float[] base = baseRotations.get("/Body/Capes");
-            cape.xRot = base[0] + 0.14F + (float) Math.sin(age * 0.13F) * 0.09F;
+            cape.xRot = base[0] + 0.17F + (float) Math.sin(age * 0.13F) * 0.13F;
             cape.yRot = base[1] + sway * 0.06F;
         }
-        if (leftCape != null) leftCape.zRot += (float) Math.sin(age * 0.09F) * 0.12F;
-        if (rightCape != null) rightCape.zRot -= (float) Math.sin(age * 0.09F + 0.8F) * 0.12F;
-        if (scarf != null) scarf.zRot += (float) Math.sin(age * 0.14F) * 0.045F;
+        if (leftCape != null) leftCape.zRot += (float) Math.sin(age * 0.09F) * 0.17F;
+        if (rightCape != null) rightCape.zRot -= (float) Math.sin(age * 0.09F + 0.8F) * 0.17F;
+        if (scarf != null) {
+            scarf.zRot += (float) Math.sin(age * 0.14F) * 0.065F;
+            scarf.xRot += (float) Math.cos(age * 0.10F) * 0.035F;
+        }
         if (leftLeg != null) leftLeg.xRot += (float) Math.sin(age * 0.21F) * (0.05F + speed * 0.45F);
         if (rightLeg != null) rightLeg.xRot -= (float) Math.sin(age * 0.21F) * (0.05F + speed * 0.45F);
 
@@ -318,8 +361,39 @@ public final class CompanionModel {
                 if (rightArm != null) rightArm.zRot += 0.48F * actionPulse;
                 if (head != null) head.xRot += 0.12F * actionPulse;
             }
+            case "YAWN" -> {
+                if (head != null) {
+                    head.xRot += 0.20F * actionPulse;
+                    head.zRot += 0.08F * actionPulse;
+                }
+                if (leftArm != null) leftArm.zRot -= 0.30F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.30F * actionPulse;
+                if (body != null) body.y -= 0.09F * actionPulse;
+            }
+            case "CURIOUS" -> {
+                if (head != null) {
+                    head.zRot += 0.24F * actionPulse;
+                    head.yRot += (float) Math.sin(age * 0.10F) * 0.12F * actionPulse;
+                }
+                if (rightArm != null) rightArm.zRot -= 0.22F * actionPulse;
+            }
+            case "SULK" -> {
+                if (head != null) head.xRot += 0.24F * actionPulse;
+                if (body != null) body.y -= 0.13F * actionPulse;
+                if (leftArm != null) leftArm.xRot += 0.20F * actionPulse;
+                if (rightArm != null) rightArm.xRot += 0.20F * actionPulse;
+            }
+            case "CHEER" -> {
+                if (leftArm != null) leftArm.zRot -= (0.72F + (float) Math.sin(age * 0.32F) * 0.12F) * actionPulse;
+                if (rightArm != null) rightArm.zRot += (0.72F + (float) Math.cos(age * 0.32F) * 0.12F) * actionPulse;
+                if (body != null) body.y += 0.18F * actionPulse;
+            }
             default -> { }
         }
+    }
+
+    private static void setVisible(ModelPart part, boolean visible) {
+        if (part != null) part.visible = visible;
     }
 
     private void animateHair(float age, float speed) {
@@ -328,7 +402,7 @@ public final class CompanionModel {
             if (!path.contains("/Hair/")) continue;
             ModelPart part = entry.getValue();
             float phase = (path.hashCode() & 0x7fff) * 0.0007F;
-            float amount = 0.018F + speed * 0.055F;
+            float amount = 0.030F + speed * 0.080F;
             part.xRot += (float) Math.sin(age * 0.17F + phase) * amount;
             part.zRot += (float) Math.cos(age * 0.12F + phase) * amount * 0.65F;
         }

@@ -7,6 +7,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.concurrent.ThreadLocalRandom;
+
 /** Smooth client-only flight with render-time interpolation and no camera-yaw dependency. */
 public final class CompanionFlightController {
     private static final double TICK_NANOS = 50_000_000.0D;
@@ -56,7 +58,8 @@ public final class CompanionFlightController {
             updateMovementHeading(horizontalMotion, true);
             movementAmount = clamp((float) (horizontalSpeed / 0.23D), 0.0F, 1.0F);
             age = 0.0F;
-            wanderPhase = 0.0F;
+            wanderPhase = ThreadLocalRandom.current().nextFloat(0.0F, (float) (Math.PI * 2.0D));
+            bobPhase = ThreadLocalRandom.current().nextFloat(0.4F, 5.8F);
             position = desiredPosition(player, playerMotion);
             previousPosition = position;
             velocity = Vec3.ZERO;
@@ -101,24 +104,26 @@ public final class CompanionFlightController {
             previousPosition = target;
             velocity = Vec3.ZERO;
         } else {
-            double stiffness = distance > 5.0D ? 0.20D : 0.125D;
-            velocity = velocity.scale(0.70D).add(displacement.scale(stiffness));
-            double maxSpeed = distance > 5.0D ? 1.05D : 0.78D;
+            double stiffness = distance > 5.0D ? 0.105D : 0.072D;
+            velocity = velocity.scale(0.82D).add(displacement.scale(stiffness));
+            double maxSpeed = distance > 5.0D ? 0.56D : 0.38D;
             double currentSpeed = velocity.length();
             if (currentSpeed > maxSpeed) velocity = velocity.scale(maxSpeed / currentSpeed);
             position = position.add(velocity);
         }
 
         double horizontalVelocity = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+        // Minecraft yaw is positive toward -X; the model itself faces local +Z.
         float targetBodyYaw = horizontalVelocity > 0.006D
-                ? (float) Math.toDegrees(Math.atan2(velocity.x, velocity.z))
+                ? (float) Math.toDegrees(Math.atan2(-velocity.x, velocity.z))
                 : yawTowardPlayer(player);
         bodyYaw = rotLerp(bodyYaw, targetBodyYaw, horizontalVelocity > 0.006D ? 0.18F : 0.045F);
 
         Vec3 toPlayer = player.getEyePosition().subtract(position).subtract(0.0D, 0.35D, 0.0D);
         double horizontalToPlayer = Math.max(0.0001D, Math.sqrt(toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z));
-        float worldHeadYaw = (float) Math.toDegrees(Math.atan2(toPlayer.x, toPlayer.z));
-        float localHeadYaw = (float) Math.toRadians(wrapDegrees(worldHeadYaw - bodyYaw));
+        float worldHeadYaw = (float) Math.toDegrees(Math.atan2(-toPlayer.x, toPlayer.z));
+        // Root rotation is -bodyYaw, so head rotation is the remaining world-space delta.
+        float localHeadYaw = (float) Math.toRadians(wrapDegrees(bodyYaw - worldHeadYaw));
         float localHeadPitch = (float) Math.atan2(-toPlayer.y, horizontalToPlayer);
         headYaw = lerp(headYaw, clamp(localHeadYaw, -1.15F, 1.15F), 0.14F);
         headPitch = lerp(headPitch, clamp(localHeadPitch, -0.58F, 0.62F), 0.10F);
@@ -150,20 +155,22 @@ public final class CompanionFlightController {
         Vec3 areaCenter = player.position().add(lead);
 
         double orbit = movementHeading + Math.PI * 0.5D
-                + Math.sin(age * 0.0045D + wanderPhase) * 0.58D + wanderPhase;
-        double radius = 1.15D + Math.sin(age * 0.006D + bobPhase) * 0.16D;
+                + Math.sin(age * 0.0045D + wanderPhase) * 0.72D + wanderPhase;
+        double radius = 1.28D + Math.sin(age * 0.0055D + bobPhase) * 0.25D
+                + Math.sin(wanderPhase * 0.55D) * 0.14D;
         double offsetX = -Math.sin(orbit) * radius;
         double offsetZ = Math.cos(orbit) * radius;
-        double bob = Math.sin(age * 0.055D + bobPhase) * 0.09D;
-        double flutter = Math.sin(age * 0.12D + bobPhase) * 0.035D;
-        return areaCenter.add(offsetX + flutter, 1.25D + bob, offsetZ);
+        double bob = Math.sin(age * 0.050D + bobPhase) * 0.13D;
+        double flutter = Math.sin(age * 0.12D + bobPhase) * 0.045D;
+        double altitude = 1.32D + Math.sin(age * 0.0027D + bobPhase) * 0.10D;
+        return areaCenter.add(offsetX + flutter, altitude + bob, offsetZ);
     }
 
     private static float yawTowardPlayer(LocalPlayer player) {
         if (position == null) return player.getYRot();
         double dx = player.getX() - position.x;
         double dz = player.getZ() + 0.35D - position.z;
-        return (float) Math.toDegrees(Math.atan2(dx, dz));
+        return (float) Math.toDegrees(Math.atan2(-dx, dz));
     }
 
     private static void reset() {
@@ -226,10 +233,11 @@ public final class CompanionFlightController {
         float renderMovement = lerp(previousMovementAmount, movementAmount, alpha);
         return new RenderState(renderPosition, renderYaw, renderAge, renderHeadYaw, renderHeadPitch,
                 renderMovement, CompanionInteractionController.getAnimation(),
-                CompanionInteractionController.getAnimationProgress());
+                CompanionInteractionController.getAnimationProgress(),
+                CompanionInteractionController.isSpeaking());
     }
 
     public record RenderState(Vec3 position, float yaw, float age,
                               float headYaw, float headPitch, float speed,
-                              String animation, float interactionProgress) { }
+                              String animation, float interactionProgress, boolean speaking) { }
 }

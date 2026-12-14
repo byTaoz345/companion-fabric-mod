@@ -61,6 +61,22 @@ public final class CompanionCommands {
                 .then(ClientCommands.literal("spin").executes(context -> {
                     CompanionInteractionController.perform("SPIN", "spin", 105);
                     return 1;
+                }))
+                .then(ClientCommands.literal("poke").executes(context -> {
+                    CompanionInteractionController.perform("BOOP", "boop", 40);
+                    return 1;
+                }))
+                .then(ClientCommands.literal("cheer").executes(context -> {
+                    CompanionInteractionController.perform("CHEER", "wave", 100);
+                    return 1;
+                }))
+                .then(ClientCommands.literal("yawn").executes(context -> {
+                    CompanionInteractionController.perform("YAWN", "yawn", 105);
+                    return 1;
+                }))
+                .then(ClientCommands.literal("curious").executes(context -> {
+                    CompanionInteractionController.perform("CURIOUS", "curious", 100);
+                    return 1;
                 })));
     }
 }
