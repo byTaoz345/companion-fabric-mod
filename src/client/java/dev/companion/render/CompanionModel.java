@@ -22,10 +22,9 @@ import java.util.zip.GZIPInputStream;
 
 /** Imports the supplied Blockbench/Mimodel Paimon rig and atlas. */
 public final class CompanionModel {
-    private static final int ATLAS_WIDTH = 1024;
+    private static final int ATLAS_WIDTH = 1620;
     private static final int ATLAS_HEIGHT = 192;
     // The imported Head mesh itself is scaled to 0.5; facial overlays must match it.
-    private static final float HEAD_FEATURE_SCALE = 0.5F;
     private static final String HEAD_PATH = "/Body/Neck/Head";
 
     private final ModelPart root;
@@ -161,8 +160,18 @@ public final class CompanionModel {
         // UV coordinates in Mimodel are two-dimensional; keep both values rather than
         // interpreting them as a three-component position vector.
         float[] uv = vector2(shape.getAsJsonArray("uv"), new float[]{0, 0});
-        int u = region.get("u").getAsInt() + Math.round(uv[0]);
-        int v = region.get("v").getAsInt() + Math.round(uv[1]);
+        int u = region.get("u").getAsInt();
+        int v = region.get("v").getAsInt();
+        // A Minecraft cuboid uses an unfolded UV net much larger than 16x16.
+        // The previous tiny single-color swatches caused cube faces to sample
+        // neighbouring atlas areas, making the character look torn into patches.
+        int solidIndex = solidAtlasIndex(atlasKey);
+        if (solidIndex >= 0) {
+            u = 1024 + solidIndex * 66;
+            v = 2;
+        }
+        u += Math.round(uv[0]);
+        v += Math.round(uv[1]);
 
         CubeListBuilder cube = CubeListBuilder.create().texOffs(u, v)
                 .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
@@ -180,6 +189,21 @@ public final class CompanionModel {
         if (shape.has("scale")) {
             scales.put(shapePath, vector(shape.getAsJsonArray("scale"), new float[]{1, 1, 1}));
         }
+    }
+
+    private static int solidAtlasIndex(String atlasKey) {
+        return switch (atlasKey) {
+            case "Default texture.png|" -> 0;
+            case "material|#1B477B" -> 1;
+            case "material|#3E8DDA" -> 2;
+            case "material|#6B3551" -> 3;
+            case "material|#F3A6B7" -> 4;
+            case "material|#FFC656" -> 5;
+            case "material|#FFE8C0" -> 6;
+            case "material|#FFEBC0" -> 7;
+            case "material|#FFFFFF" -> 8;
+            default -> -1;
+        };
     }
 
     private void addFace(PartDefinition head, JsonObject atlas) {
@@ -204,11 +228,10 @@ public final class CompanionModel {
         if (region == null) return;
         int u = region.get("u").getAsInt();
         int v = region.get("v").getAsInt();
-        float scale = HEAD_FEATURE_SCALE;
+        // These coordinates are already expressed in the unscaled head space.
+        // The Head ModelPart applies its 0.5 scale to geometry and facial overlays together.
         parent.addOrReplaceChild("face_" + name,
-                CubeListBuilder.create().texOffs(u, v).addBox(
-                        x * scale, y * scale, z * scale,
-                        width * scale, height * scale, depth * scale),
+                CubeListBuilder.create().texOffs(u, v).addBox(x, y, z, width, height, depth),
                 PartPose.offset(0, 0, 0));
     }
 
