@@ -38,7 +38,7 @@ public final class CompanionRenderer {
         MODEL.animate(state.age(), state.headYaw(), state.headPitch(), state.speed(),
                 state.animation(), state.interactionProgress(), state.speaking());
         context.submitNodeCollector().submitModelPart(
-                MODEL.root(), poseStack, RenderTypes.entityCutoutNoCull(TEXTURE),
+                MODEL.root(), poseStack, RenderTypes.entityCutout(TEXTURE),
                 LightCoordsUtil.FULL_BRIGHT, 0, null);
         poseStack.popPose();
     }
