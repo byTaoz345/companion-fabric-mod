@@ -31,9 +31,9 @@ public final class CompanionRenderer {
         poseStack.pushPose();
         poseStack.translate(relative.x, relative.y, relative.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.yaw()));
-        // The imported atlas rig is pixel-based; a 0.060 scale gives Paimon a little
-        // more presence while keeping the proportions from the supplied model.
-        poseStack.scale(0.45F, 0.45F, 0.45F);
+        // The imported Mimodel/Blockbench rig uses pixel coordinates (16 model units per block).
+        // Convert pixels to Minecraft world units; larger values scatter the rig far beyond its pivot.
+        poseStack.scale(0.0625F, 0.0625F, 0.0625F);
 
         MODEL.animate(state.age(), state.headYaw(), state.headPitch(), state.speed(),
                 state.animation(), state.interactionProgress(), state.speaking());
