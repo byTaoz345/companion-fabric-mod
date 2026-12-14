@@ -24,6 +24,8 @@ import java.util.zip.GZIPInputStream;
 public final class CompanionModel {
     private static final int ATLAS_WIDTH = 1024;
     private static final int ATLAS_HEIGHT = 192;
+    // The imported Head mesh itself is scaled to 0.5; facial overlays must match it.
+    private static final float HEAD_FEATURE_SCALE = 0.5F;
     private static final String HEAD_PATH = "/Body/Neck/Head";
 
     private final ModelPart root;
@@ -202,8 +204,11 @@ public final class CompanionModel {
         if (region == null) return;
         int u = region.get("u").getAsInt();
         int v = region.get("v").getAsInt();
+        float scale = HEAD_FEATURE_SCALE;
         parent.addOrReplaceChild("face_" + name,
-                CubeListBuilder.create().texOffs(u, v).addBox(x, y, z, width, height, depth),
+                CubeListBuilder.create().texOffs(u, v).addBox(
+                        x * scale, y * scale, z * scale,
+                        width * scale, height * scale, depth * scale),
                 PartPose.offset(0, 0, 0));
     }
 
