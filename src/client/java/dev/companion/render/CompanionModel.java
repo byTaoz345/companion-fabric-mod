@@ -26,6 +26,7 @@ public final class CompanionModel {
     private static final int ATLAS_HEIGHT = 192;
     // The imported Head mesh itself is scaled to 0.5; facial overlays must match it.
     private static final String HEAD_PATH = "/Body/Neck/Head";
+    private static final String HEAD_MESH_PATH = HEAD_PATH + "/#0";
 
     private final ModelPart root;
     private final Map<String, String> nodeIds = new HashMap<>();
@@ -72,7 +73,7 @@ public final class CompanionModel {
             }
             ModelPart bodyPart = resolve("/Body");
             this.bodyBaseY = bodyPart == null ? 0.0F : bodyPart.y;
-            ModelPart face = resolve(HEAD_PATH);
+            ModelPart face = resolve(HEAD_MESH_PATH);
             if (face != null) {
                 eyeLeft = face.getChild("face_eye_left");
                 eyeRight = face.getChild("face_eye_right");
@@ -113,12 +114,13 @@ public final class CompanionModel {
         if (node.has("shapes") && node.get("shapes").isJsonArray()) {
             JsonArray shapes = node.getAsJsonArray("shapes");
             for (int i = 0; i < shapes.size(); i++) {
-                addShape(part, shapes.get(i).getAsJsonObject(), path, i, atlas, ids);
+                PartDefinition shapePart = addShape(
+                        part, shapes.get(i).getAsJsonObject(), path, i, atlas, ids);
+                // Facial details must inherit the head cuboid's own 0.5 scale.
+                if (HEAD_PATH.equals(path) && i == 0) {
+                    addFace(shapePart, atlas);
+                }
             }
-        }
-
-        if (HEAD_PATH.equals(path)) {
-            addFace(part, atlas);
         }
 
         if (node.has("parts") && node.get("parts").isJsonArray()) {
@@ -128,8 +130,8 @@ public final class CompanionModel {
         }
     }
 
-    private void addShape(PartDefinition parent, JsonObject shape, String path, int index,
-                          JsonObject atlas, AtomicInteger ids) {
+    private PartDefinition addShape(PartDefinition parent, JsonObject shape, String path, int index,
+                                    JsonObject atlas, AtomicInteger ids) {
         float[] from = vector(shape.getAsJsonArray("from"), new float[]{0, 0, 0});
         float[] to = vector(shape.getAsJsonArray("to"), new float[]{1, 1, 1});
         float x = Math.min(from[0], to[0]);
@@ -181,7 +183,7 @@ public final class CompanionModel {
         String id = "s" + ids.getAndIncrement();
         String shapePath = path + "/#" + index;
         nodeIds.put(shapePath, id);
-        parent.addOrReplaceChild(id, cube,
+        PartDefinition shapePart = parent.addOrReplaceChild(id, cube,
                 PartPose.offsetAndRotation(position[0], position[1], position[2],
                         (float) Math.toRadians(-rotation[0]),
                         (float) Math.toRadians(rotation[1]),
@@ -189,6 +191,7 @@ public final class CompanionModel {
         if (shape.has("scale")) {
             scales.put(shapePath, vector(shape.getAsJsonArray("scale"), new float[]{1, 1, 1}));
         }
+        return shapePart;
     }
 
     private static int solidAtlasIndex(String atlasKey) {
