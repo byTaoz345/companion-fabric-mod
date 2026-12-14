@@ -33,7 +33,7 @@ public final class CompanionRenderer {
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.yaw()));
         // The imported atlas rig is pixel-based; a 0.060 scale gives Paimon a little
         // more presence while keeping the proportions from the supplied model.
-        poseStack.scale(0.060F, -0.060F, 0.060F);
+        poseStack.scale(0.45F, 0.45F, 0.45F);
 
         MODEL.animate(state.age(), state.headYaw(), state.headPitch(), state.speed(),
                 state.animation(), state.interactionProgress(), state.speaking());
