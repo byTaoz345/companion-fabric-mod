@@ -39,10 +39,9 @@ processResources {
 }
 
 /*
- * Generate the runtime atlas from the original Mimodel atlas. For every
- * plane, copy its source UV crop into both broad-face positions of the
- * vanilla cuboid UV net. This keeps transparent cutouts and prevents the
- * back face from sampling a neighbouring texture packed beside it.
+ * Build the runtime atlas from the 1024x192 packed texture and the UV
+ * metadata stored in paimon.json.gz. A plane's source crop is copied twice
+ * to the two broad-face positions in the vanilla cuboid UV net.
  */
 def paimonAtlasSource = file('src/main/resources/assets/companion/textures/entity/paimon.png')
 def paimonModelSource = file('src/main/resources/assets/companion/models/paimon.json.gz')
@@ -94,7 +93,6 @@ tasks.register('generatePaimonAtlas') {
                 graphics.fillRect(1024 + index * 66, 2, 64, 64)
             }
 
-            graphics.setComposite(java.awt.AlphaComposite.SrcOver)
             def visitNode
             visitNode = { node ->
                 (node.shapes ?: []).eachWithIndex { shape, shapeIndex ->
@@ -107,9 +105,6 @@ tasks.register('generatePaimonAtlas') {
                         String tint = (shape.color_blend ?: '').toString().toUpperCase(java.util.Locale.ROOT)
                         String key = texture + '|' + tint
                         def region = model.atlas[key]
-                        if (region == null && shape.type == 'block' && !tint.isEmpty()) {
-                            region = model.atlas['material|' + tint]
-                        }
                         if (region == null) region = model.atlas[texture + '|']
                         if (region == null) region = model.atlas['Default texture.png|']
                         if (region == null) {
@@ -118,34 +113,42 @@ tasks.register('generatePaimonAtlas') {
 
                         def from = shape.from
                         def to = shape.to
-                        int width = Math.round(Math.abs((from[0] as Number).floatValue() - (to[0] as Number).floatValue()))
-                        int height = Math.round(Math.abs((from[1] as Number).floatValue() - (to[1] as Number).floatValue()))
                         float exactWidth = Math.abs((from[0] as Number).floatValue() - (to[0] as Number).floatValue())
                         float exactHeight = Math.abs((from[1] as Number).floatValue() - (to[1] as Number).floatValue())
-                        if (width < 1 || height < 1 || Math.abs(exactWidth - width) > 0.0001F ||
-                                Math.abs(exactHeight - height) > 0.0001F) {
-                            throw new GradleException("Non-integer plane UV size at ${node.name} shape ${shapeIndex}.")
+                        int cropWidth = Math.round(exactWidth)
+                        int cropHeight = Math.round(exactHeight)
+                        if (cropWidth < 1 || cropHeight < 1 ||
+                                Math.abs(exactWidth - cropWidth) > 0.0001F ||
+                                Math.abs(exactHeight - cropHeight) > 0.0001F) {
+                            throw new GradleException("Non-integer plane texture crop at ${node.name} shape ${shapeIndex}.")
                         }
 
                         def uv = shape.uv ?: [0, 0]
                         int sourceU = Math.round((region.u as Number).floatValue() + (uv[0] as Number).floatValue())
                         int sourceV = Math.round((region.v as Number).floatValue() + (uv[1] as Number).floatValue())
-                        if (sourceU < (region.u as int) || sourceV < (region.v as int) ||
-                                sourceU + width > (region.u as int) + (region.width as int) ||
-                                sourceV + height > (region.v as int) + (region.height as int)) {
-                            throw new GradleException("Plane UV crop outside ${key} at ${node.name} shape ${shapeIndex}.")
+                        int regionU = (region.u as Number).intValue()
+                        int regionV = (region.v as Number).intValue()
+                        int regionWidth = (region.width as Number).intValue()
+                        int regionHeight = (region.height as Number).intValue()
+                        if (sourceU < regionU || sourceV < regionV ||
+                                sourceU + cropWidth > regionU + regionWidth ||
+                                sourceV + cropHeight > regionV + regionHeight) {
+                            throw new GradleException("Plane UV crop outside source region ${key} at ${node.name} shape ${shapeIndex}.")
                         }
 
                         int targetU = (shape.plane_uv[0] as Number).intValue()
                         int targetV = (shape.plane_uv[1] as Number).intValue()
-                        if (targetU < 0 || targetV < 0 || targetU + width * 2 > atlas.width ||
-                                targetV + height > atlas.height) {
-                            throw new GradleException("Plane atlas patch outside image at ${node.name} shape ${shapeIndex}.")
+                        if (targetU < 0 || targetV < 0 ||
+                                targetU + cropWidth * 2 > atlas.width ||
+                                targetV + cropHeight > atlas.height) {
+                            throw new GradleException("Plane UV patch outside generated atlas at ${node.name} shape ${shapeIndex}.")
                         }
 
-                        def crop = sourceImage.getSubimage(sourceU, sourceV, width, height)
+                        def crop = sourceImage.getSubimage(sourceU, sourceV, cropWidth, cropHeight)
+                        // AlphaComposite.Src copies transparent texels as transparent,
+                        // rather than blending them into an unrelated neighbouring patch.
                         graphics.drawImage(crop, targetU, targetV, null)
-                        graphics.drawImage(crop, targetU + width, targetV, null)
+                        graphics.drawImage(crop, targetU + cropWidth, targetV, null)
                         planeCount++
                     }
                 }
@@ -157,7 +160,7 @@ tasks.register('generatePaimonAtlas') {
         }
 
         if (planeCount != 58) {
-            throw new GradleException("Expected 58 two-sided Paimon plane patches, generated ${planeCount}.")
+            throw new GradleException("Expected 58 Paimon planes, generated ${planeCount} UV patches.")
         }
         paimonMaterialSwatches.eachWithIndex { rgb, index ->
             def actual = atlas.getRGB(1024 + index * 66 + 32, 34) & 0xFFFFFF
@@ -171,7 +174,7 @@ tasks.register('generatePaimonAtlas') {
         def outputFile = paimonAtlasGenerated.get().asFile
         outputFile.parentFile.mkdirs()
         if (!javax.imageio.ImageIO.write(atlas, 'png', outputFile)) {
-            throw new GradleException('Could not write generated Paimon texture atlas.')
+            throw new GradleException('Could not write generated Paimon runtime atlas.')
         }
         logger.lifecycle('Generated Paimon atlas: 4081x192, 9 solid swatches and 58 two-sided plane UV patches.')
     }
