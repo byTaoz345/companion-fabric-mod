@@ -100,6 +100,12 @@ public final class CompanionModel {
         nodeIds.put(path, id);
 
         float[] position = vector(node.getAsJsonArray("position"), new float[]{0, 0, 0});
+
+        // Move the shoulder pivots slightly outward so the hands do not merge
+        // into the torso silhouette.
+        if (path.equals("/Body/Right Arm")) position[0] -= 1.25F;
+        if (path.equals("/Body/Left Arm")) position[0] += 1.25F;
+
         // Mimodel stores positions in a Y-up coordinate system; Minecraft ModelPart uses Y-down.
         position[1] = -position[1];
         float[] rotation = vector(node.getAsJsonArray("rotation"), new float[]{0, 0, 0});
@@ -110,7 +116,13 @@ public final class CompanionModel {
                         (float) Math.toRadians(-rotation[2])));
 
         if (node.has("scale")) {
-            scales.put(path, vector(node.getAsJsonArray("scale"), new float[]{1, 1, 1}));
+            float[] nodeScale = vector(node.getAsJsonArray("scale"), new float[]{1, 1, 1});
+            // The three front fringe cards were reaching the eye line. Keep the
+            // long side locks intact, but shorten only the fringe above the eyes.
+            if (path.endsWith("/Pony F R") || path.endsWith("/Pony F L") || path.endsWith("/Pony F")) {
+                nodeScale[1] = Math.min(nodeScale[1], 0.22F);
+            }
+            scales.put(path, nodeScale);
         }
 
         if (node.has("shapes") && node.get("shapes").isJsonArray()) {
@@ -123,6 +135,10 @@ public final class CompanionModel {
                     addFace(shapePart, atlas);
                 }
             }
+        }
+
+        if ("/Body".equals(path)) {
+            addSkirt(part, atlas, ids);
         }
 
         if (node.has("parts") && node.get("parts").isJsonArray()) {
@@ -225,6 +241,28 @@ public final class CompanionModel {
             scales.put(shapePath, vector(shape.getAsJsonArray("scale"), new float[]{1, 1, 1}));
         }
         return shapePart;
+    }
+
+    private void addSkirt(PartDefinition body, JsonObject atlas, AtomicInteger ids) {
+        JsonObject cream = atlas.getAsJsonObject("material|#FFE8C0");
+        JsonObject gold = atlas.getAsJsonObject("material|#FFC656");
+        if (cream == null || gold == null) return;
+
+        String skirtId = "n" + ids.getAndIncrement();
+        nodeIds.put("/Body/Skirt", skirtId);
+        body.addOrReplaceChild(skirtId,
+                CubeListBuilder.create().texOffs(cream.get("u").getAsInt(), cream.get("v").getAsInt())
+                        .addBox(-8.0F, -6.5F, -8.0F, 16.0F, 6.5F, 16.0F),
+                PartPose.offset(0.0F, 0.0F, 0.0F));
+        scales.put("/Body/Skirt", new float[]{0.64F, 0.42F, 0.23F});
+
+        String trimId = "n" + ids.getAndIncrement();
+        nodeIds.put("/Body/Skirt Trim", trimId);
+        body.addOrReplaceChild(trimId,
+                CubeListBuilder.create().texOffs(gold.get("u").getAsInt(), gold.get("v").getAsInt())
+                        .addBox(-8.0F, -1.4F, -8.25F, 16.0F, 1.4F, 16.5F),
+                PartPose.offset(0.0F, 0.0F, 0.0F));
+        scales.put("/Body/Skirt Trim", new float[]{0.64F, 0.42F, 0.235F});
     }
 
     private static int solidAtlasIndex(String atlasKey) {

@@ -38,6 +38,7 @@ public final class CompanionFlightController {
     private static float previousMovementAmount;
 
     private static int waypointTicks;
+    private static boolean recoveringToPlayer;
     private static float idlePhase;
     private static long lastTickNanos;
     private static String activeDimension;
@@ -86,14 +87,26 @@ public final class CompanionFlightController {
             waypoint = chooseWaypoint(playerPosition);
             waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
             velocity = Vec3.ZERO;
-        } else if (waypoint == null
-                || waypointTicks <= 0
-                || position.distanceTo(waypoint) < 0.48D
-                || (distanceToPlayer > FOLLOW_DISTANCE && waypointTicks < 45)) {
-            // When the player gets far away, select one new recovery point and
-            // keep it stable. Never randomize the target on every tick.
-            waypoint = chooseWaypoint(playerPosition);
-            waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
+            recoveringToPlayer = false;
+        } else {
+            if (distanceToPlayer > FOLLOW_DISTANCE && !recoveringToPlayer) {
+                // Choose one stable recovery destination; do not orbit or re-roll
+                // the target while the companion is travelling back.
+                waypoint = chooseWaypoint(playerPosition);
+                waypointTicks = 180;
+                recoveringToPlayer = true;
+            }
+
+            if (recoveringToPlayer && distanceToPlayer < 5.0D) {
+                recoveringToPlayer = false;
+            }
+
+            if (waypoint == null
+                    || waypointTicks <= 0
+                    || position.distanceTo(waypoint) < 0.48D) {
+                waypoint = chooseWaypoint(playerPosition);
+                waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
+            }
         }
 
         // A critically damped, speed-limited steering controller makes turns
@@ -159,6 +172,7 @@ public final class CompanionFlightController {
         previousPosition = position;
         waypoint = chooseWaypoint(player.position());
         waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
+        recoveringToPlayer = false;
         velocity = Vec3.ZERO;
 
         bodyYaw = facePlayerYaw(player, position);
@@ -201,6 +215,7 @@ public final class CompanionFlightController {
         velocity = Vec3.ZERO;
         activeDimension = null;
         waypointTicks = 0;
+        recoveringToPlayer = false;
         lastTickNanos = 0L;
         age = 0.0F;
         previousAge = 0.0F;
