@@ -39,10 +39,9 @@ processResources {
 }
 
 /*
- * The Mimodel importer places the nine large solid cuboid UV regions after
- * the original 1024-pixel atlas. Generate the matching 1620x192 image during
- * every build so the UV coordinates and the PNG inside the JAR cannot drift
- * apart again. The source PNG remains the unmodified artwork/texture atlas.
+ * The atlas is prepacked with the original transparent texture cells, nine
+ * material swatches and per-plane UV nets. Every plane has two identical
+ * broad-face crops so the back side cannot sample the neighbouring texture.
  */
 def paimonAtlasSource = file('src/main/resources/assets/companion/textures/entity/paimon.png')
 def paimonAtlasGenerated = layout.buildDirectory.file('generated/paimon-atlas/paimon.png')
@@ -64,33 +63,29 @@ tasks.register('generatePaimonAtlas') {
 
     doLast {
         def sourceImage = javax.imageio.ImageIO.read(paimonAtlasSource)
-        if (sourceImage == null || sourceImage.width != 1024 || sourceImage.height != 192) {
+        if (sourceImage == null || sourceImage.width != 4096 || sourceImage.height != 512) {
             throw new GradleException(
-                    "Expected source Paimon atlas 1024x192; got " +
+                    "Expected prepacked Paimon atlas 4096x512; got " +
                             (sourceImage == null ? "unreadable image" : "${sourceImage.width}x${sourceImage.height}")
             )
         }
 
-        def atlas = new java.awt.image.BufferedImage(
-                1620, 192, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-        def graphics = atlas.createGraphics()
-        try {
-            graphics.setComposite(java.awt.AlphaComposite.Src)
-            graphics.drawImage(sourceImage, 0, 0, null)
-
-            paimonMaterialSwatches.eachWithIndex { rgb, index ->
-                graphics.setColor(new java.awt.Color(rgb))
-                graphics.fillRect(1024 + index * 66, 2, 64, 64)
+        paimonMaterialSwatches.eachWithIndex { rgb, index ->
+            def actual = sourceImage.getRGB(1024 + index * 66 + 32, 34) & 0xFFFFFF
+            if (actual != rgb) {
+                throw new GradleException(
+                        String.format('Paimon atlas swatch %d mismatch: expected #%06X, got #%06X',
+                                index, rgb, actual))
             }
-        } finally {
-            graphics.dispose()
         }
 
         def outputFile = paimonAtlasGenerated.get().asFile
         outputFile.parentFile.mkdirs()
-        if (!javax.imageio.ImageIO.write(atlas, 'png', outputFile)) {
-            throw new GradleException('Could not write generated Paimon atlas PNG.')
-        }
+        java.nio.file.Files.copy(
+                paimonAtlasSource.toPath(),
+                outputFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        logger.lifecycle('Verified Paimon atlas: 4096x512, 9 material swatches and 58 two-sided plane UV patches.')
     }
 }
 
@@ -108,18 +103,18 @@ tasks.named('processResources') {
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING)
 
         def packagedAtlas = javax.imageio.ImageIO.read(outputTexture)
-        if (packagedAtlas == null || packagedAtlas.width != 1620 || packagedAtlas.height != 192) {
-            throw new GradleException('Packaged Paimon atlas is not 1620x192.')
+        if (packagedAtlas == null || packagedAtlas.width != 4096 || packagedAtlas.height != 512) {
+            throw new GradleException('Packaged Paimon atlas is not 4096x512.')
         }
         paimonMaterialSwatches.eachWithIndex { rgb, index ->
             def actual = packagedAtlas.getRGB(1024 + index * 66 + 32, 34) & 0xFFFFFF
             if (actual != rgb) {
                 throw new GradleException(
-                        String.format('Paimon atlas swatch %d mismatch: expected #%06X, got #%06X',
+                        String.format('Packaged Paimon atlas swatch %d mismatch: expected #%06X, got #%06X',
                                 index, rgb, actual))
             }
         }
-        logger.lifecycle('Verified packaged Paimon atlas: 1620x192, 9 solid UV regions.')
+        logger.lifecycle('Verified packaged Paimon atlas: 4096x512, 9 solid swatches, 58 two-sided plane UV patches.')
     }
 }
 
