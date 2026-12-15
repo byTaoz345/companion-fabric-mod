@@ -22,8 +22,8 @@ import java.util.zip.GZIPInputStream;
 
 /** Imports the supplied Blockbench/Mimodel Paimon rig and atlas. */
 public final class CompanionModel {
-    private static final int ATLAS_WIDTH = 1620;
-    private static final int ATLAS_HEIGHT = 192;
+    private static final int ATLAS_WIDTH = 4096;
+    private static final int ATLAS_HEIGHT = 512;
     // The imported Head mesh itself is scaled to 0.5; facial overlays must match it.
     private static final String HEAD_PATH = "/Body/Neck/Head";
     private static final String HEAD_MESH_PATH = HEAD_PATH + "/#0";
@@ -177,16 +177,22 @@ public final class CompanionModel {
         float[] uv = vector2(shape.getAsJsonArray("uv"), new float[]{0, 0});
         int u = region.get("u").getAsInt();
         int v = region.get("v").getAsInt();
-        // A Minecraft cuboid uses an unfolded UV net much larger than 16x16.
-        // The previous tiny single-color swatches caused cube faces to sample
-        // neighbouring atlas areas, making the character look torn into patches.
-        int solidIndex = solidAtlasIndex(atlasKey);
-        if (solidIndex >= 0) {
-            u = 1024 + solidIndex * 66;
-            v = 2;
+
+        if ("plane".equals(type) && shape.has("plane_uv")) {
+            // Each plane has a dedicated atlas net: both broad faces use the same
+            // original transparent texture crop instead of sampling adjacent atlas cells.
+            float[] planeUv = vector2(shape.getAsJsonArray("plane_uv"), new float[]{u, v});
+            u = Math.round(planeUv[0]);
+            v = Math.round(planeUv[1]);
+        } else {
+            int solidIndex = solidAtlasIndex(atlasKey);
+            if (solidIndex >= 0) {
+                u = 1024 + solidIndex * 66;
+                v = 2;
+            }
+            u += Math.round(uv[0]);
+            v += Math.round(uv[1]);
         }
-        u += Math.round(uv[0]);
-        v += Math.round(uv[1]);
 
         CubeListBuilder cube = CubeListBuilder.create().texOffs(u, v)
                 .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
