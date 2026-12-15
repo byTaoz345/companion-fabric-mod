@@ -32,7 +32,7 @@ public final class CompanionRenderer {
         poseStack.translate(relative.x, relative.y, relative.z);
         poseStack.mulPose(Axis.YP.rotationDegrees(-state.yaw()));
         // Keep the character scale requested for this companion; texture fixes must not resize the model.
-        poseStack.scale(0.45F, 0.45F, 0.45F);
+        poseStack.scale(0.3F, 0.3F, 0.3F);
         // ModelPart geometry uses Minecraft's Y-down, mirrored-X model space.
         // This is the same basis conversion applied by vanilla entity renderers.
         poseStack.scale(-1.0F, -1.0F, 1.0F);

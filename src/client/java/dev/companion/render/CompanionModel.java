@@ -199,24 +199,6 @@ public final class CompanionModel {
 
         float[] position = vector(shape.getAsJsonArray("position"), new float[]{0, 0, 0});
 
-        // The source Mimodel scales the skull mesh independently from its Hair group.
-        // Several front/top hair cards were therefore left just inside the skull when
-        // imported as ModelPart children. Move those cards outside the head shell so
-        // the opaque head cube cannot hide their cutout texture.
-        if ("plane".equals(type) && path.startsWith(HEAD_PATH + "/Hair")) {
-            if (path.equals(HEAD_PATH + "/Hair")) {
-                switch (index) {
-                    case 0 -> position[2] += 1.15F; // front hair sheet
-                    case 2 -> position[1] += 2.65F; // top hair sheet
-                    case 3 -> position[0] -= 0.95F; // left-side hair sheet
-                    case 5 -> position[2] += 0.25F; // front hair accent
-                    default -> { }
-                }
-            } else if (path.endsWith("/Pony R") || path.endsWith("/Pony F R")) {
-                position[2] += 0.25F;
-            }
-        }
-
         position[1] = -position[1];
         float[] rotation = vector(shape.getAsJsonArray("rotation"), new float[]{0, 0, 0});
         String id = "s" + ids.getAndIncrement();
@@ -315,32 +297,44 @@ public final class CompanionModel {
 
     public void animate(float age, float headYaw, float headPitch, float speed,
                         String action, float progress, boolean speaking) {
+        // Every frame starts from the imported rest pose. This prevents animation
+        // drift and keeps idle motion subtle rather than accumulating rotations.
         for (Map.Entry<String, float[]> entry : baseRotations.entrySet()) {
-            ModelPart part = parts.get(entry.getKey());
+            ModelPart modelPart = parts.get(entry.getKey());
             float[] base = entry.getValue();
-            part.xRot = base[0];
-            part.yRot = base[1];
-            part.zRot = base[2];
+            modelPart.xRot = base[0];
+            modelPart.yRot = base[1];
+            modelPart.zRot = base[2];
         }
 
         ModelPart body = part("/Body");
+        ModelPart neck = part("/Body/Neck");
         ModelPart head = part(HEAD_PATH);
         ModelPart leftArm = part("/Body/Left Arm");
         ModelPart rightArm = part("/Body/Right Arm");
         ModelPart cape = part("/Body/Capes");
         ModelPart leftCape = part("/Body/Capes/Left");
+        ModelPart centerCape = part("/Body/Capes/Center");
         ModelPart rightCape = part("/Body/Capes/Right");
         ModelPart scarf = part("/Body/Scarf");
+        ModelPart scarfLayer1 = part("/Body/Scarf/Layer 1");
+        ModelPart scarfLayer2 = part("/Body/Scarf/Layer 2");
         ModelPart leftLeg = part("/Left Leg");
         ModelPart rightLeg = part("/Right Leg");
 
-        float bob = (float) Math.sin(age * 0.105F) * 0.31F;
-        float sway = (float) Math.sin(age * 0.068F);
-        float flutter = (float) Math.sin(age * 0.19F);
-        int blinkFrame = Math.floorMod((int) (age + 8.0F * Math.sin(age * 0.003F)), 148);
-        boolean blinking = blinkFrame >= 142 || (blinkFrame >= 116 && blinkFrame <= 118);
+        float idleA = (float) Math.sin(age * 0.035F);
+        float idleB = (float) Math.sin(age * 0.071F + 1.2F);
+        float breathe = (float) Math.sin(age * 0.022F);
+        float flutter = (float) Math.sin(age * 0.105F);
+        float movement = clamp(speed, 0.0F, 1.0F);
+
+        // Blink is brief and infrequent, with a second small variation so it
+        // does not look like a mechanical metronome.
+        int blinkFrame = Math.floorMod((int) (age + 7.0F * Math.sin(age * 0.0027F)), 176);
+        boolean blinking = blinkFrame >= 170 && blinkFrame <= 174;
         boolean yawning = "YAWN".equals(action);
-        boolean mouthMoving = yawning || (speaking && Math.floorMod((int) age, 9) < 5);
+        boolean mouthMoving = yawning || (speaking && Math.floorMod((int) age, 10) < 4);
+
         setVisible(eyeLeft, !blinking);
         setVisible(eyeRight, !blinking);
         setVisible(pupilLeft, !blinking);
@@ -352,112 +346,154 @@ public final class CompanionModel {
         setVisible(mouthClosed, !mouthMoving);
         setVisible(mouthOpen, mouthMoving);
         setVisible(mouthTongue, yawning);
+
         if (body != null) {
             float[] base = baseRotations.get("/Body");
-            body.y = bodyBaseY + bob;
-            body.zRot = base[2] + sway * (0.052F + speed * 0.10F);
-            body.yRot = base[1] + (float) Math.sin(age * 0.045F) * 0.04F;
+            body.y = bodyBaseY + breathe * 0.075F + idleB * 0.035F;
+            body.xRot = base[0] + idleA * 0.012F;
+            body.yRot = base[1] + idleB * 0.018F;
+            body.zRot = base[2] + idleA * (0.020F + movement * 0.012F);
         }
+
+        if (neck != null) {
+            float[] base = baseRotations.get("/Body/Neck");
+            neck.zRot = base[2] + (float) Math.sin(age * 0.031F + 0.7F) * 0.012F;
+        }
+
         if (head != null) {
             float[] base = baseRotations.get(HEAD_PATH);
-            head.yRot = base[1] + headYaw + (float) Math.sin(age * 0.06F) * 0.035F;
-            head.xRot = base[0] + headPitch + (float) Math.sin(age * 0.08F) * 0.025F;
-            head.zRot = base[2] + (float) Math.sin(age * 0.037F) * 0.052F;
+            head.yRot = base[1] + headYaw + (float) Math.sin(age * 0.018F) * 0.025F;
+            head.xRot = base[0] + headPitch + (float) Math.sin(age * 0.026F + 0.8F) * 0.018F;
+            head.zRot = base[2] + (float) Math.sin(age * 0.024F) * 0.022F;
         }
+
         if (leftArm != null && rightArm != null) {
-            float[] l = baseRotations.get("/Body/Left Arm");
-            float[] r = baseRotations.get("/Body/Right Arm");
-            leftArm.xRot = l[0] + flutter * 0.10F;
-            rightArm.xRot = r[0] - flutter * 0.10F;
-            leftArm.zRot = l[2] + 0.10F + flutter * 0.045F;
-            rightArm.zRot = r[2] - 0.10F - flutter * 0.045F;
+            float[] leftBase = baseRotations.get("/Body/Left Arm");
+            float[] rightBase = baseRotations.get("/Body/Right Arm");
+            float armFloat = flutter * 0.035F + idleB * 0.018F;
+            leftArm.xRot = leftBase[0] + armFloat;
+            rightArm.xRot = rightBase[0] - armFloat;
+            leftArm.zRot = leftBase[2] + 0.075F + idleA * 0.035F;
+            rightArm.zRot = rightBase[2] - 0.075F - idleA * 0.035F;
         }
+
         if (cape != null) {
             float[] base = baseRotations.get("/Body/Capes");
-            cape.xRot = base[0] + 0.17F + (float) Math.sin(age * 0.13F) * 0.13F;
-            cape.yRot = base[1] + sway * 0.06F;
+            cape.xRot = base[0] + 0.035F + (float) Math.sin(age * 0.048F) * 0.055F;
+            cape.yRot = base[1] + idleA * 0.025F;
+            cape.zRot = base[2] + idleB * 0.018F;
         }
-        if (leftCape != null) leftCape.zRot += (float) Math.sin(age * 0.09F) * 0.17F;
-        if (rightCape != null) rightCape.zRot -= (float) Math.sin(age * 0.09F + 0.8F) * 0.17F;
-        if (scarf != null) {
-            scarf.zRot += (float) Math.sin(age * 0.14F) * 0.065F;
-            scarf.xRot += (float) Math.cos(age * 0.10F) * 0.035F;
+        if (leftCape != null) {
+            float[] base = baseRotations.get("/Body/Capes/Left");
+            leftCape.zRot = base[2] + (float) Math.sin(age * 0.052F) * 0.045F;
+            leftCape.xRot = base[0] + (float) Math.sin(age * 0.041F + 0.5F) * 0.026F;
         }
-        if (leftLeg != null) leftLeg.xRot += (float) Math.sin(age * 0.21F) * (0.05F + speed * 0.45F);
-        if (rightLeg != null) rightLeg.xRot -= (float) Math.sin(age * 0.21F) * (0.05F + speed * 0.45F);
+        if (centerCape != null) {
+            float[] base = baseRotations.get("/Body/Capes/Center");
+            centerCape.zRot = base[2] + (float) Math.sin(age * 0.047F + 0.8F) * 0.025F;
+        }
+        if (rightCape != null) {
+            float[] base = baseRotations.get("/Body/Capes/Right");
+            rightCape.zRot = base[2] - (float) Math.sin(age * 0.052F + 0.6F) * 0.045F;
+            rightCape.xRot = base[0] + (float) Math.sin(age * 0.041F + 1.0F) * 0.026F;
+        }
 
-        animateHair(age, speed);
+        if (scarf != null) {
+            float[] base = baseRotations.get("/Body/Scarf");
+            scarf.xRot = base[0] + (float) Math.sin(age * 0.061F) * 0.022F;
+            scarf.zRot = base[2] + (float) Math.sin(age * 0.043F + 0.9F) * 0.028F;
+        }
+        if (scarfLayer1 != null) {
+            float[] base = baseRotations.get("/Body/Scarf/Layer 1");
+            scarfLayer1.zRot = base[2] + (float) Math.sin(age * 0.058F + 0.4F) * 0.025F;
+        }
+        if (scarfLayer2 != null) {
+            float[] base = baseRotations.get("/Body/Scarf/Layer 2");
+            scarfLayer2.zRot = base[2] + (float) Math.sin(age * 0.051F + 1.2F) * 0.022F;
+        }
+
+        if (leftLeg != null && rightLeg != null) {
+            float[] leftBase = baseRotations.get("/Left Leg");
+            float[] rightBase = baseRotations.get("/Right Leg");
+            float legSwing = (float) Math.sin(age * 0.078F) * (0.025F + movement * 0.075F);
+            leftLeg.xRot = leftBase[0] + legSwing;
+            rightLeg.xRot = rightBase[0] - legSwing;
+            leftLeg.zRot = leftBase[2] + 0.018F + idleA * 0.012F;
+            rightLeg.zRot = rightBase[2] - 0.018F - idleA * 0.012F;
+        }
+
+        animateHair(age, movement);
+
         String mode = action == null ? "IDLE" : action;
         float actionPulse = (float) Math.sin(Math.PI * Math.max(0.0F, Math.min(1.0F, progress)));
         switch (mode) {
             case "PET" -> {
-                if (head != null) head.zRot -= 0.16F * actionPulse;
-                if (leftArm != null) leftArm.zRot -= 0.10F * actionPulse;
-                if (rightArm != null) rightArm.zRot += 0.24F * actionPulse;
+                if (head != null) head.zRot -= 0.11F * actionPulse;
+                if (head != null) head.xRot += 0.06F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.14F * actionPulse;
             }
             case "BOOP" -> {
-                if (head != null) head.xRot += 0.28F * actionPulse;
-                if (body != null) body.y -= 0.16F * actionPulse;
+                if (head != null) head.xRot += 0.22F * actionPulse;
+                if (body != null) body.y -= 0.08F * actionPulse;
             }
             case "HURT" -> {
-                if (body != null) body.zRot += (float) Math.sin(age * 0.9F) * 0.12F * actionPulse;
-                if (head != null) head.xRot += 0.28F * actionPulse;
-                if (leftArm != null) leftArm.zRot -= 0.22F * actionPulse;
-                if (rightArm != null) rightArm.zRot += 0.22F * actionPulse;
+                if (body != null) body.zRot += (float) Math.sin(age * 0.45F) * 0.07F * actionPulse;
+                if (head != null) head.xRot += 0.18F * actionPulse;
+                if (leftArm != null) leftArm.zRot -= 0.15F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.15F * actionPulse;
             }
             case "WAVE" -> {
-                if (rightArm != null) rightArm.zRot -= (0.65F + (float) Math.sin(age * 0.48F) * 0.24F) * actionPulse;
+                if (rightArm != null) {
+                    rightArm.zRot -= (0.60F + (float) Math.sin(age * 0.28F) * 0.18F) * actionPulse;
+                }
             }
             case "DANCE" -> {
-                if (body != null) body.zRot += (float) Math.sin(age * 0.27F) * 0.18F * actionPulse;
-                if (leftArm != null) leftArm.zRot += (0.42F + (float) Math.sin(age * 0.32F) * 0.3F) * actionPulse;
-                if (rightArm != null) rightArm.zRot -= (0.42F + (float) Math.cos(age * 0.32F) * 0.3F) * actionPulse;
-                if (leftLeg != null) leftLeg.xRot += (float) Math.sin(age * 0.33F) * 0.35F * actionPulse;
-                if (rightLeg != null) rightLeg.xRot -= (float) Math.sin(age * 0.33F) * 0.35F * actionPulse;
+                if (body != null) body.zRot += (float) Math.sin(age * 0.16F) * 0.10F * actionPulse;
+                if (leftArm != null) leftArm.zRot += (0.32F + (float) Math.sin(age * 0.20F) * 0.18F) * actionPulse;
+                if (rightArm != null) rightArm.zRot -= (0.32F + (float) Math.cos(age * 0.20F) * 0.18F) * actionPulse;
+                if (leftLeg != null) leftLeg.xRot += (float) Math.sin(age * 0.20F) * 0.18F * actionPulse;
+                if (rightLeg != null) rightLeg.xRot -= (float) Math.sin(age * 0.20F) * 0.18F * actionPulse;
             }
             case "SPIN" -> {
-                if (body != null) {
-                    body.yRot += progress * (float) (Math.PI * 2.0D);
-                    body.y += (float) Math.abs(Math.sin(age * 0.32F)) * 0.20F * actionPulse;
-                }
-                if (leftArm != null) leftArm.zRot += 0.5F * actionPulse;
-                if (rightArm != null) rightArm.zRot -= 0.5F * actionPulse;
+                if (body != null) body.yRot += progress * (float) (Math.PI * 2.0D);
+                if (leftArm != null) leftArm.zRot += 0.32F * actionPulse;
+                if (rightArm != null) rightArm.zRot -= 0.32F * actionPulse;
             }
             case "BORED" -> {
-                if (head != null) head.zRot += 0.18F * actionPulse;
-                if (leftArm != null) leftArm.xRot += 0.28F * actionPulse;
+                if (head != null) head.zRot += 0.14F * actionPulse;
+                if (leftArm != null) leftArm.xRot += 0.18F * actionPulse;
             }
             case "HUG" -> {
-                if (leftArm != null) leftArm.zRot -= 0.48F * actionPulse;
-                if (rightArm != null) rightArm.zRot += 0.48F * actionPulse;
-                if (head != null) head.xRot += 0.12F * actionPulse;
+                if (leftArm != null) leftArm.zRot -= 0.38F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.38F * actionPulse;
+                if (head != null) head.xRot += 0.09F * actionPulse;
             }
             case "YAWN" -> {
                 if (head != null) {
-                    head.xRot += 0.20F * actionPulse;
-                    head.zRot += 0.08F * actionPulse;
+                    head.xRot += 0.16F * actionPulse;
+                    head.zRot += 0.06F * actionPulse;
                 }
-                if (leftArm != null) leftArm.zRot -= 0.30F * actionPulse;
-                if (rightArm != null) rightArm.zRot += 0.30F * actionPulse;
-                if (body != null) body.y -= 0.09F * actionPulse;
+                if (leftArm != null) leftArm.zRot -= 0.22F * actionPulse;
+                if (rightArm != null) rightArm.zRot += 0.22F * actionPulse;
+                if (body != null) body.y -= 0.055F * actionPulse;
             }
             case "CURIOUS" -> {
                 if (head != null) {
-                    head.zRot += 0.24F * actionPulse;
-                    head.yRot += (float) Math.sin(age * 0.10F) * 0.12F * actionPulse;
+                    head.zRot += 0.20F * actionPulse;
+                    head.yRot += (float) Math.sin(age * 0.055F) * 0.085F * actionPulse;
                 }
-                if (rightArm != null) rightArm.zRot -= 0.22F * actionPulse;
+                if (rightArm != null) rightArm.zRot -= 0.16F * actionPulse;
             }
             case "SULK" -> {
-                if (head != null) head.xRot += 0.24F * actionPulse;
-                if (body != null) body.y -= 0.13F * actionPulse;
-                if (leftArm != null) leftArm.xRot += 0.20F * actionPulse;
-                if (rightArm != null) rightArm.xRot += 0.20F * actionPulse;
+                if (head != null) head.xRot += 0.18F * actionPulse;
+                if (body != null) body.y -= 0.085F * actionPulse;
+                if (leftArm != null) leftArm.xRot += 0.15F * actionPulse;
+                if (rightArm != null) rightArm.xRot += 0.15F * actionPulse;
             }
             case "CHEER" -> {
-                if (leftArm != null) leftArm.zRot -= (0.72F + (float) Math.sin(age * 0.32F) * 0.12F) * actionPulse;
-                if (rightArm != null) rightArm.zRot += (0.72F + (float) Math.cos(age * 0.32F) * 0.12F) * actionPulse;
-                if (body != null) body.y += 0.18F * actionPulse;
+                if (leftArm != null) leftArm.zRot -= (0.62F + (float) Math.sin(age * 0.20F) * 0.10F) * actionPulse;
+                if (rightArm != null) rightArm.zRot += (0.62F + (float) Math.cos(age * 0.20F) * 0.10F) * actionPulse;
+                if (body != null) body.y += 0.10F * actionPulse;
             }
             default -> { }
         }
@@ -470,12 +506,32 @@ public final class CompanionModel {
     private void animateHair(float age, float speed) {
         for (Map.Entry<String, ModelPart> entry : parts.entrySet()) {
             String path = entry.getKey();
-            if (!path.contains("/Hair/")) continue;
-            ModelPart part = entry.getValue();
+            if (!path.contains("/Hair/") || path.contains("/#")) continue;
+
+            boolean strand = path.contains("/Pony")
+                    || path.endsWith("/R1")
+                    || path.endsWith("/R1 (2)")
+                    || path.endsWith("/R1 (3)")
+                    || path.endsWith("/R2")
+                    || path.endsWith("/R2 (2)")
+                    || path.endsWith("/L1")
+                    || path.endsWith("/L1 (5)")
+                    || path.endsWith("/L1 (4)")
+                    || path.endsWith("/L2")
+                    || path.endsWith("/L2 (2)")
+                    || path.endsWith("/B1")
+                    || path.endsWith("/B1 (2)")
+                    || path.endsWith("/B1 (3)");
+            if (!strand) continue;
+
+            ModelPart hairPart = entry.getValue();
+            float[] base = baseRotations.get(path);
+            if (base == null) continue;
+
             float phase = (path.hashCode() & 0x7fff) * 0.0007F;
-            float amount = 0.030F + speed * 0.080F;
-            part.xRot += (float) Math.sin(age * 0.17F + phase) * amount;
-            part.zRot += (float) Math.cos(age * 0.12F + phase) * amount * 0.65F;
+            float amplitude = 0.012F + speed * 0.018F;
+            hairPart.xRot = base[0] + (float) Math.sin(age * 0.052F + phase) * amplitude;
+            hairPart.zRot = base[2] + (float) Math.cos(age * 0.043F + phase) * amplitude * 0.8F;
         }
     }
 
