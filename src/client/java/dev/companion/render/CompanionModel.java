@@ -22,8 +22,8 @@ import java.util.zip.GZIPInputStream;
 
 /** Imports the supplied Blockbench/Mimodel Paimon rig and atlas. */
 public final class CompanionModel {
-    private static final int ATLAS_WIDTH = 4096;
-    private static final int ATLAS_HEIGHT = 512;
+    private static final int ATLAS_WIDTH = 4081;
+    private static final int ATLAS_HEIGHT = 192;
     // The imported Head mesh itself is scaled to 0.5; facial overlays must match it.
     private static final String HEAD_PATH = "/Body/Neck/Head";
     private static final String HEAD_MESH_PATH = HEAD_PATH + "/#0";
