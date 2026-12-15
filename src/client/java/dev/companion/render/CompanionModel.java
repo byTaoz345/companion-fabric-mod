@@ -198,6 +198,25 @@ public final class CompanionModel {
                 .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
 
         float[] position = vector(shape.getAsJsonArray("position"), new float[]{0, 0, 0});
+
+        // The source Mimodel scales the skull mesh independently from its Hair group.
+        // Several front/top hair cards were therefore left just inside the skull when
+        // imported as ModelPart children. Move those cards outside the head shell so
+        // the opaque head cube cannot hide their cutout texture.
+        if ("plane".equals(type) && path.startsWith(HEAD_PATH + "/Hair")) {
+            if (path.equals(HEAD_PATH + "/Hair")) {
+                switch (index) {
+                    case 0 -> position[2] += 1.15F; // front hair sheet
+                    case 2 -> position[1] += 2.65F; // top hair sheet
+                    case 3 -> position[0] -= 0.95F; // left-side hair sheet
+                    case 5 -> position[2] += 0.25F; // front hair accent
+                    default -> { }
+                }
+            } else if (path.endsWith("/Pony R") || path.endsWith("/Pony F R")) {
+                position[2] += 0.25F;
+            }
+        }
+
         position[1] = -position[1];
         float[] rotation = vector(shape.getAsJsonArray("rotation"), new float[]{0, 0, 0});
         String id = "s" + ids.getAndIncrement();
