@@ -245,19 +245,19 @@ public final class CompanionModel {
     private void addFace(PartDefinition head, JsonObject atlas) {
         // Wide, bright eyes are the most recognizable part of Paimon's expression.
         // Coordinates are in the unscaled head space; the rounded head applies 0.5.
-        addFaceCube(head, atlas, "eye_left", "#3E8DDA", -5.5F, 4.4F, 6.12F, 3.8F, 5.0F, 0.24F);
-        addFaceCube(head, atlas, "eye_right", "#3E8DDA", 1.7F, 4.4F, 6.12F, 3.8F, 5.0F, 0.24F);
-        addFaceCube(head, atlas, "pupil_left", "#1B477B", -4.55F, 5.0F, 6.28F, 1.45F, 3.85F, 0.13F);
-        addFaceCube(head, atlas, "pupil_right", "#1B477B", 2.85F, 5.0F, 6.28F, 1.45F, 3.85F, 0.13F);
-        addFaceCube(head, atlas, "shine_left", "#FFFFFF", -4.85F, 7.35F, 6.40F, 1.0F, 1.05F, 0.10F);
-        addFaceCube(head, atlas, "shine_right", "#FFFFFF", 2.55F, 7.35F, 6.40F, 1.0F, 1.05F, 0.10F);
-        addFaceCube(head, atlas, "cheek_left", "#F3A6B7", -6.15F, 3.0F, 6.23F, 1.2F, 0.65F, 0.10F);
-        addFaceCube(head, atlas, "cheek_right", "#F3A6B7", 4.95F, 3.0F, 6.23F, 1.2F, 0.65F, 0.10F);
-        addFaceCube(head, atlas, "eyelid_left", "#1B477B", -5.5F, 4.30F, 6.48F, 3.8F, 0.42F, 0.14F);
-        addFaceCube(head, atlas, "eyelid_right", "#1B477B", 1.7F, 4.30F, 6.48F, 3.8F, 0.42F, 0.14F);
-        addFaceCube(head, atlas, "mouth", "#6B3551", -0.55F, 2.45F, 6.24F, 1.1F, 0.48F, 0.10F);
-        addFaceCube(head, atlas, "mouth_open", "#6B3551", -0.78F, 1.85F, 6.42F, 1.56F, 1.35F, 0.14F);
-        addFaceCube(head, atlas, "mouth_tongue", "#F3A6B7", -0.38F, 1.92F, 6.58F, 0.76F, 0.32F, 0.08F);
+        addFaceCube(head, atlas, "eye_left", "#3E8DDA", -5.5F, 4.4F, 7.12F, 3.8F, 5.0F, 0.24F);
+        addFaceCube(head, atlas, "eye_right", "#3E8DDA", 1.7F, 4.4F, 7.12F, 3.8F, 5.0F, 0.24F);
+        addFaceCube(head, atlas, "pupil_left", "#1B477B", -4.55F, 5.0F, 7.28F, 1.45F, 3.85F, 0.13F);
+        addFaceCube(head, atlas, "pupil_right", "#1B477B", 2.85F, 5.0F, 7.28F, 1.45F, 3.85F, 0.13F);
+        addFaceCube(head, atlas, "shine_left", "#FFFFFF", -4.85F, 7.35F, 7.40F, 1.0F, 1.05F, 0.10F);
+        addFaceCube(head, atlas, "shine_right", "#FFFFFF", 2.55F, 7.35F, 7.40F, 1.0F, 1.05F, 0.10F);
+        addFaceCube(head, atlas, "cheek_left", "#F3A6B7", -6.15F, 3.0F, 7.23F, 1.2F, 0.65F, 0.10F);
+        addFaceCube(head, atlas, "cheek_right", "#F3A6B7", 4.95F, 3.0F, 7.23F, 1.2F, 0.65F, 0.10F);
+        addFaceCube(head, atlas, "eyelid_left", "#1B477B", -5.5F, 4.30F, 7.48F, 3.8F, 0.42F, 0.14F);
+        addFaceCube(head, atlas, "eyelid_right", "#1B477B", 1.7F, 4.30F, 7.48F, 3.8F, 0.42F, 0.14F);
+        addFaceCube(head, atlas, "mouth", "#6B3551", -0.55F, 2.45F, 7.24F, 1.1F, 0.48F, 0.10F);
+        addFaceCube(head, atlas, "mouth_open", "#6B3551", -0.78F, 1.85F, 7.42F, 1.56F, 1.35F, 0.14F);
+        addFaceCube(head, atlas, "mouth_tongue", "#F3A6B7", -0.38F, 1.92F, 7.58F, 0.76F, 0.32F, 0.08F);
     }
 
     private void addFaceCube(PartDefinition parent, JsonObject atlas, String name, String color,
