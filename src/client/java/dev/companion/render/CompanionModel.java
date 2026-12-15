@@ -62,6 +62,13 @@ public final class CompanionModel {
                     baseRotations.put(originalPath, new float[]{part.xRot, part.yRot, part.zRot});
                 }
             }
+            // The source rig was authored with exaggerated 55-degree arm angles.
+            // Bring both sleeves down to a relaxed floating idle pose.
+            setRestZ("/Body/Right Arm", (float) Math.toRadians(-18.0D));
+            setRestZ("/Body/Left Arm", (float) Math.toRadians(18.0D));
+            setRestZ("/Right Leg", (float) Math.toRadians(-7.0D));
+            setRestZ("/Left Leg", (float) Math.toRadians(7.0D));
+
             for (Map.Entry<String, float[]> entry : scales.entrySet()) {
                 ModelPart part = resolve(entry.getKey());
                 if (part != null) {
@@ -211,7 +218,19 @@ public final class CompanionModel {
         }
 
         CubeListBuilder cube;
-        if (HEAD_PATH.equals(path) && index == 0 && "block".equals(type)) {
+        if ("/Body".equals(path) && index == 0 && "block".equals(type)) {
+            JsonObject cream = atlas.getAsJsonObject("material|#FFE8C0");
+            if (cream == null) throw new IllegalStateException("Missing cream swatch for Paimon torso.");
+            int bodyU = cream.get("u").getAsInt();
+            int bodyV = cream.get("v").getAsInt();
+            cube = CubeListBuilder.create().texOffs(bodyU, bodyV)
+                    // Narrow shoulders and chest.
+                    .addBox(-5.5F, -16.0F, -5.5F, 11.0F, 10.5F, 11.0F)
+                    // A gently wider waist and lower tunic.
+                    .addBox(-6.3F, -7.0F, -6.0F, 12.6F, 5.0F, 12.0F)
+                    // The short rounded hem creates a readable character silhouette.
+                    .addBox(-7.1F, -3.0F, -6.7F, 14.2F, 3.2F, 13.4F);
+        } else if (HEAD_PATH.equals(path) && index == 0 && "block".equals(type)) {
             // A gently stepped, rounded chibi head instead of one oversized cube.
             // The same cream material is used on all facets, so the face overlays
             // stay attached to one coherent front surface.
@@ -237,8 +256,27 @@ public final class CompanionModel {
                         (float) Math.toRadians(-rotation[0]),
                         (float) Math.toRadians(rotation[1]),
                         (float) Math.toRadians(-rotation[2])));
-        if (shape.has("scale")) {
-            scales.put(shapePath, vector(shape.getAsJsonArray("scale"), new float[]{1, 1, 1}));
+        if ("/Body".equals(path) && index == 0) {
+            scales.put(shapePath, new float[]{1.0F, 1.0F, 1.0F});
+        } else if (shape.has("scale")) {
+            float[] shapeScale = vector(shape.getAsJsonArray("scale"), new float[]{1, 1, 1});
+            if ("/Body/Right Arm".equals(path) || "/Body/Left Arm".equals(path)) {
+                if (index == 0) {
+                    shapeScale = new float[]{0.22F, 0.38F, 0.34F};
+                } else if (index == 2 || index == 3) {
+                    shapeScale[2] = 0.34F;
+                } else if (index == 5 || index == 7) {
+                    shapeScale[2] = 0.28F;
+                } else if (index == 1 || index == 4 || index == 6 || index == 8) {
+                    shapeScale[2] = 0.30F;
+                }
+            } else if ("/Right Leg".equals(path) || "/Left Leg".equals(path)) {
+                if (index == 0) shapeScale = new float[]{0.20F, 0.42F, 0.34F};
+                if (index == 1) shapeScale = new float[]{0.21F, 0.29F, 0.34F};
+                if (index == 2) shapeScale[2] = 0.34F;
+                if (index == 3) shapeScale[2] = 0.30F;
+            }
+            scales.put(shapePath, shapeScale);
         }
         return shapePart;
     }
@@ -252,17 +290,19 @@ public final class CompanionModel {
         nodeIds.put("/Body/Skirt", skirtId);
         body.addOrReplaceChild(skirtId,
                 CubeListBuilder.create().texOffs(cream.get("u").getAsInt(), cream.get("v").getAsInt())
-                        .addBox(-8.0F, -6.5F, -8.0F, 16.0F, 6.5F, 16.0F),
+                        .addBox(-5.8F, -1.8F, -5.0F, 11.6F, 4.0F, 10.0F)
+                        .addBox(-7.0F, 1.4F, -6.2F, 14.0F, 3.5F, 12.4F)
+                        .addBox(-8.0F, 4.2F, -7.0F, 16.0F, 2.0F, 14.0F),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
-        scales.put("/Body/Skirt", new float[]{0.64F, 0.42F, 0.23F});
+        scales.put("/Body/Skirt", new float[]{0.88F, 0.90F, 0.92F});
 
         String trimId = "n" + ids.getAndIncrement();
         nodeIds.put("/Body/Skirt Trim", trimId);
         body.addOrReplaceChild(trimId,
                 CubeListBuilder.create().texOffs(gold.get("u").getAsInt(), gold.get("v").getAsInt())
-                        .addBox(-8.0F, -1.4F, -8.25F, 16.0F, 1.4F, 16.5F),
+                        .addBox(-8.25F, 5.5F, -7.2F, 16.5F, 0.9F, 14.4F),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
-        scales.put("/Body/Skirt Trim", new float[]{0.64F, 0.42F, 0.235F});
+        scales.put("/Body/Skirt Trim", new float[]{0.88F, 0.90F, 0.92F});
     }
 
     private static int solidAtlasIndex(String atlasKey) {
@@ -307,6 +347,16 @@ public final class CompanionModel {
         parent.addOrReplaceChild("face_" + name,
                 CubeListBuilder.create().texOffs(u, v).addBox(x, -y - height, z, width, height, depth),
                 PartPose.offset(0, 0, 0));
+    }
+
+    private void setRestZ(String originalPath, float zRotation) {
+        ModelPart modelPart = resolve(originalPath);
+        if (modelPart == null) return;
+        float[] base = baseRotations.get(originalPath);
+        if (base != null) {
+            baseRotations.put(originalPath, new float[]{base[0], base[1], zRotation});
+            modelPart.zRot = zRotation;
+        }
     }
 
     private ModelPart resolve(String originalPath) {

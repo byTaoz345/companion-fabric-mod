@@ -18,7 +18,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class CompanionFlightController {
     private static final double TICK_NANOS = 50_000_000.0D;
-    private static final double MAX_FLIGHT_SPEED = 0.115D;
+    private static final double MAX_FLIGHT_SPEED = 0.060D;
     private static final double FOLLOW_DISTANCE = 7.0D;
 
     private static Vec3 position;
@@ -85,7 +85,7 @@ public final class CompanionFlightController {
             position = chooseWaypoint(playerPosition);
             previousPosition = position;
             waypoint = chooseWaypoint(playerPosition);
-            waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
+            waypointTicks = ThreadLocalRandom.current().nextInt(210, 361);
             velocity = Vec3.ZERO;
             recoveringToPlayer = false;
         } else {
@@ -93,7 +93,7 @@ public final class CompanionFlightController {
                 // Choose one stable recovery destination; do not orbit or re-roll
                 // the target while the companion is travelling back.
                 waypoint = chooseWaypoint(playerPosition);
-                waypointTicks = 180;
+                waypointTicks = 240;
                 recoveringToPlayer = true;
             }
 
@@ -105,7 +105,7 @@ public final class CompanionFlightController {
                     || waypointTicks <= 0
                     || position.distanceTo(waypoint) < 0.48D) {
                 waypoint = chooseWaypoint(playerPosition);
-                waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
+                waypointTicks = ThreadLocalRandom.current().nextInt(210, 361);
             }
         }
 
@@ -115,11 +115,11 @@ public final class CompanionFlightController {
         double distanceToWaypoint = displacement.length();
         Vec3 desiredVelocity = Vec3.ZERO;
         if (distanceToWaypoint > 0.001D) {
-            double desiredSpeed = Math.min(MAX_FLIGHT_SPEED, distanceToWaypoint * 0.075D);
+            double desiredSpeed = Math.min(MAX_FLIGHT_SPEED, distanceToWaypoint * 0.040D);
             desiredVelocity = displacement.scale(desiredSpeed / distanceToWaypoint);
         }
 
-        velocity = velocity.scale(0.88D).add(desiredVelocity.scale(0.12D));
+        velocity = velocity.scale(0.93D).add(desiredVelocity.scale(0.07D));
 
         // Stop tiny residual oscillations when hovering near a destination.
         if (distanceToWaypoint < 0.16D && velocity.length() < 0.018D) {
@@ -255,6 +255,13 @@ public final class CompanionFlightController {
         double elapsed = lastTickNanos == 0L ? 1.0D : (System.nanoTime() - lastTickNanos) / TICK_NANOS;
         float alpha = clamp((float) elapsed, 0.0F, 1.0F);
         Vec3 renderPosition = previousPosition.scale(1.0D - alpha).add(position.scale(alpha));
+        // A subtle world-space hover drift makes a pause look like floating,
+        // not like a frozen entity. This is independent of player movement.
+        renderPosition = renderPosition.add(
+                Math.sin(age * 0.021D) * 0.012D,
+                Math.sin(age * 0.047D) * 0.025D,
+                Math.cos(age * 0.019D) * 0.012D
+        );
         float renderYaw = rotLerp(previousBodyYaw, bodyYaw, alpha);
         float renderHeadYaw = lerp(previousHeadYaw, headYaw, alpha);
         float renderHeadPitch = lerp(previousHeadPitch, headPitch, alpha);
