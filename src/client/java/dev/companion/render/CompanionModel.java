@@ -337,7 +337,7 @@ public final class CompanionModel {
         float idleB = (float) Math.sin(age * 0.071F + 1.2F);
         float breathe = (float) Math.sin(age * 0.022F);
         float flutter = (float) Math.sin(age * 0.105F);
-        float movement = clamp(speed, 0.0F, 1.0F);
+        float movement = Math.max(0.0F, Math.min(1.0F, speed));
 
         // Blink is brief and infrequent, with a second small variation so it
         // does not look like a mechanical metronome.
