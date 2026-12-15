@@ -39,11 +39,13 @@ processResources {
 }
 
 /*
- * The atlas is prepacked with the original transparent texture cells, nine
- * material swatches and per-plane UV nets. Every plane has two identical
- * broad-face crops so the back side cannot sample the neighbouring texture.
+ * Generate the runtime atlas from the original Mimodel atlas. For every
+ * plane, copy its source UV crop into both broad-face positions of the
+ * vanilla cuboid UV net. This keeps transparent cutouts and prevents the
+ * back face from sampling a neighbouring texture packed beside it.
  */
 def paimonAtlasSource = file('src/main/resources/assets/companion/textures/entity/paimon.png')
+def paimonModelSource = file('src/main/resources/assets/companion/models/paimon.json.gz')
 def paimonAtlasGenerated = layout.buildDirectory.file('generated/paimon-atlas/paimon.png')
 def paimonMaterialSwatches = [
         0xFEFEFE, // Default texture
@@ -59,19 +61,106 @@ def paimonMaterialSwatches = [
 
 tasks.register('generatePaimonAtlas') {
     inputs.file(paimonAtlasSource)
+    inputs.file(paimonModelSource)
     outputs.file(paimonAtlasGenerated)
 
     doLast {
         def sourceImage = javax.imageio.ImageIO.read(paimonAtlasSource)
-        if (sourceImage == null || sourceImage.width != 4096 || sourceImage.height != 512) {
+        if (sourceImage == null || sourceImage.width != 1024 || sourceImage.height != 192) {
             throw new GradleException(
-                    "Expected prepacked Paimon atlas 4096x512; got " +
+                    "Expected source Paimon atlas 1024x192; got " +
                             (sourceImage == null ? "unreadable image" : "${sourceImage.width}x${sourceImage.height}")
             )
         }
 
+        def model
+        new java.util.zip.GZIPInputStream(new FileInputStream(paimonModelSource)).withCloseable { stream ->
+            model = new groovy.json.JsonSlurper().parse(stream)
+        }
+        if (model.atlas == null || model.parts == null) {
+            throw new GradleException('Compressed Paimon model is missing atlas or parts metadata.')
+        }
+
+        def atlas = new java.awt.image.BufferedImage(
+                4081, 192, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def graphics = atlas.createGraphics()
+        int planeCount = 0
+        try {
+            graphics.setComposite(java.awt.AlphaComposite.Src)
+            graphics.drawImage(sourceImage, 0, 0, null)
+
+            paimonMaterialSwatches.eachWithIndex { rgb, index ->
+                graphics.setColor(new java.awt.Color(rgb))
+                graphics.fillRect(1024 + index * 66, 2, 64, 64)
+            }
+
+            graphics.setComposite(java.awt.AlphaComposite.SrcOver)
+            def visitNode
+            visitNode = { node ->
+                (node.shapes ?: []).eachWithIndex { shape, shapeIndex ->
+                    if (shape.type == 'plane') {
+                        if (!(shape.plane_uv instanceof List) || shape.plane_uv.size() < 2) {
+                            throw new GradleException("Plane UV net is missing at ${node.name} shape ${shapeIndex}.")
+                        }
+
+                        String texture = shape.texture ?: 'Default texture.png'
+                        String tint = (shape.color_blend ?: '').toString().toUpperCase(java.util.Locale.ROOT)
+                        String key = texture + '|' + tint
+                        def region = model.atlas[key]
+                        if (region == null && shape.type == 'block' && !tint.isEmpty()) {
+                            region = model.atlas['material|' + tint]
+                        }
+                        if (region == null) region = model.atlas[texture + '|']
+                        if (region == null) region = model.atlas['Default texture.png|']
+                        if (region == null) {
+                            throw new GradleException("No atlas region for plane texture ${key}.")
+                        }
+
+                        def from = shape.from
+                        def to = shape.to
+                        int width = Math.round(Math.abs((from[0] as Number).floatValue() - (to[0] as Number).floatValue()))
+                        int height = Math.round(Math.abs((from[1] as Number).floatValue() - (to[1] as Number).floatValue()))
+                        float exactWidth = Math.abs((from[0] as Number).floatValue() - (to[0] as Number).floatValue())
+                        float exactHeight = Math.abs((from[1] as Number).floatValue() - (to[1] as Number).floatValue())
+                        if (width < 1 || height < 1 || Math.abs(exactWidth - width) > 0.0001F ||
+                                Math.abs(exactHeight - height) > 0.0001F) {
+                            throw new GradleException("Non-integer plane UV size at ${node.name} shape ${shapeIndex}.")
+                        }
+
+                        def uv = shape.uv ?: [0, 0]
+                        int sourceU = Math.round((region.u as Number).floatValue() + (uv[0] as Number).floatValue())
+                        int sourceV = Math.round((region.v as Number).floatValue() + (uv[1] as Number).floatValue())
+                        if (sourceU < (region.u as int) || sourceV < (region.v as int) ||
+                                sourceU + width > (region.u as int) + (region.width as int) ||
+                                sourceV + height > (region.v as int) + (region.height as int)) {
+                            throw new GradleException("Plane UV crop outside ${key} at ${node.name} shape ${shapeIndex}.")
+                        }
+
+                        int targetU = (shape.plane_uv[0] as Number).intValue()
+                        int targetV = (shape.plane_uv[1] as Number).intValue()
+                        if (targetU < 0 || targetV < 0 || targetU + width * 2 > atlas.width ||
+                                targetV + height > atlas.height) {
+                            throw new GradleException("Plane atlas patch outside image at ${node.name} shape ${shapeIndex}.")
+                        }
+
+                        def crop = sourceImage.getSubimage(sourceU, sourceV, width, height)
+                        graphics.drawImage(crop, targetU, targetV, null)
+                        graphics.drawImage(crop, targetU + width, targetV, null)
+                        planeCount++
+                    }
+                }
+                (node.parts ?: []).each { child -> visitNode(child) }
+            }
+            model.parts.each { node -> visitNode(node) }
+        } finally {
+            graphics.dispose()
+        }
+
+        if (planeCount != 58) {
+            throw new GradleException("Expected 58 two-sided Paimon plane patches, generated ${planeCount}.")
+        }
         paimonMaterialSwatches.eachWithIndex { rgb, index ->
-            def actual = sourceImage.getRGB(1024 + index * 66 + 32, 34) & 0xFFFFFF
+            def actual = atlas.getRGB(1024 + index * 66 + 32, 34) & 0xFFFFFF
             if (actual != rgb) {
                 throw new GradleException(
                         String.format('Paimon atlas swatch %d mismatch: expected #%06X, got #%06X',
@@ -81,11 +170,10 @@ tasks.register('generatePaimonAtlas') {
 
         def outputFile = paimonAtlasGenerated.get().asFile
         outputFile.parentFile.mkdirs()
-        java.nio.file.Files.copy(
-                paimonAtlasSource.toPath(),
-                outputFile.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        logger.lifecycle('Verified Paimon atlas: 4096x512, 9 material swatches and 58 two-sided plane UV patches.')
+        if (!javax.imageio.ImageIO.write(atlas, 'png', outputFile)) {
+            throw new GradleException('Could not write generated Paimon texture atlas.')
+        }
+        logger.lifecycle('Generated Paimon atlas: 4081x192, 9 solid swatches and 58 two-sided plane UV patches.')
     }
 }
 
@@ -103,8 +191,8 @@ tasks.named('processResources') {
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING)
 
         def packagedAtlas = javax.imageio.ImageIO.read(outputTexture)
-        if (packagedAtlas == null || packagedAtlas.width != 4096 || packagedAtlas.height != 512) {
-            throw new GradleException('Packaged Paimon atlas is not 4096x512.')
+        if (packagedAtlas == null || packagedAtlas.width != 4081 || packagedAtlas.height != 192) {
+            throw new GradleException('Packaged Paimon atlas is not 4081x192.')
         }
         paimonMaterialSwatches.eachWithIndex { rgb, index ->
             def actual = packagedAtlas.getRGB(1024 + index * 66 + 32, 34) & 0xFFFFFF
@@ -114,7 +202,7 @@ tasks.named('processResources') {
                                 index, rgb, actual))
             }
         }
-        logger.lifecycle('Verified packaged Paimon atlas: 4096x512, 9 solid swatches, 58 two-sided plane UV patches.')
+        logger.lifecycle('Verified packaged Paimon atlas: 4081x192, 9 swatches and 58 two-sided plane UV patches.')
     }
 }
 
