@@ -100,6 +100,8 @@ public final class CompanionModel {
         nodeIds.put(path, id);
 
         float[] position = vector(node.getAsJsonArray("position"), new float[]{0, 0, 0});
+        // Mimodel stores positions in a Y-up coordinate system; Minecraft ModelPart uses Y-down.
+        position[1] = -position[1];
         float[] rotation = vector(node.getAsJsonArray("rotation"), new float[]{0, 0, 0});
         PartDefinition part = parent.addOrReplaceChild(id, CubeListBuilder.create(),
                 PartPose.offsetAndRotation(position[0], position[1], position[2],
@@ -135,7 +137,9 @@ public final class CompanionModel {
         float[] from = vector(shape.getAsJsonArray("from"), new float[]{0, 0, 0});
         float[] to = vector(shape.getAsJsonArray("to"), new float[]{1, 1, 1});
         float x = Math.min(from[0], to[0]);
-        float y = Math.min(from[1], to[1]);
+        // Convert Y-up Mimodel cuboids to Minecraft's Y-down model space.
+        // The transformed top edge is -max(Y), while the dimensions stay positive.
+        float y = -Math.max(from[1], to[1]);
         float z = Math.min(from[2], to[2]);
         float width = Math.abs(to[0] - from[0]);
         float height = Math.abs(to[1] - from[1]);
@@ -148,12 +152,21 @@ public final class CompanionModel {
         String type = getString(shape, "type", "block");
         String texture = getString(shape, "texture", "Default texture.png");
         String tint = getString(shape, "color_blend", "").toUpperCase(Locale.ROOT);
-        String atlasKey = "block".equals(type) && !tint.isEmpty()
-                ? "material|" + tint
-                : texture + "|" + tint;
+        // Prefer the exact texture+tint atlas region. Some block-shaped scarf pieces
+        // use a tinted texture region (for example scarf 2.png|#575757), not a flat swatch.
+        String atlasKey = texture + "|" + tint;
         JsonObject region = atlas.getAsJsonObject(atlasKey);
+        if (region == null && "block".equals(type) && !tint.isEmpty()) {
+            atlasKey = "material|" + tint;
+            region = atlas.getAsJsonObject(atlasKey);
+        }
         if (region == null) {
-            region = atlas.getAsJsonObject("Default texture.png|");
+            atlasKey = texture + "|";
+            region = atlas.getAsJsonObject(atlasKey);
+        }
+        if (region == null) {
+            atlasKey = "Default texture.png|";
+            region = atlas.getAsJsonObject(atlasKey);
         }
         if (region == null) {
             throw new IllegalStateException("Texture atlas has no region for " + atlasKey);
@@ -179,6 +192,7 @@ public final class CompanionModel {
                 .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
 
         float[] position = vector(shape.getAsJsonArray("position"), new float[]{0, 0, 0});
+        position[1] = -position[1];
         float[] rotation = vector(shape.getAsJsonArray("rotation"), new float[]{0, 0, 0});
         String id = "s" + ids.getAndIncrement();
         String shapePath = path + "/#" + index;
@@ -234,7 +248,8 @@ public final class CompanionModel {
         // These coordinates are already expressed in the unscaled head space.
         // The Head ModelPart applies its 0.5 scale to geometry and facial overlays together.
         parent.addOrReplaceChild("face_" + name,
-                CubeListBuilder.create().texOffs(u, v).addBox(x, y, z, width, height, depth),
+                // Face coordinates are specified in the original Y-up head space.
+                CubeListBuilder.create().texOffs(u, v).addBox(x, -y - height, z, width, height, depth),
                 PartPose.offset(0, 0, 0));
     }
 
