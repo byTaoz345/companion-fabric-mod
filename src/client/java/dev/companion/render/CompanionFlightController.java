@@ -79,10 +79,19 @@ public final class CompanionFlightController {
 
         // A new destination is selected in world coordinates. Neither player
         // yaw nor camera yaw nor the player's motion is used for its direction.
-        if (waypoint == null
+        if (distanceToPlayer > 18.0D) {
+            // A true teleport/dimension discontinuity: rejoin near the player once.
+            position = chooseWaypoint(playerPosition);
+            previousPosition = position;
+            waypoint = chooseWaypoint(playerPosition);
+            waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
+            velocity = Vec3.ZERO;
+        } else if (waypoint == null
                 || waypointTicks <= 0
                 || position.distanceTo(waypoint) < 0.48D
-                || distanceToPlayer > FOLLOW_DISTANCE) {
+                || (distanceToPlayer > FOLLOW_DISTANCE && waypointTicks < 45)) {
+            // When the player gets far away, select one new recovery point and
+            // keep it stable. Never randomize the target on every tick.
             waypoint = chooseWaypoint(playerPosition);
             waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
         }

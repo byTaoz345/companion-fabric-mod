@@ -194,8 +194,20 @@ public final class CompanionModel {
             v += Math.round(uv[1]);
         }
 
-        CubeListBuilder cube = CubeListBuilder.create().texOffs(u, v)
-                .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
+        CubeListBuilder cube;
+        if (HEAD_PATH.equals(path) && index == 0 && "block".equals(type)) {
+            // A gently stepped, rounded chibi head instead of one oversized cube.
+            // The same cream material is used on all facets, so the face overlays
+            // stay attached to one coherent front surface.
+            cube = CubeListBuilder.create().texOffs(u, v)
+                    .addBox(-6.0F, -14.0F, -7.0F, 12.0F, 14.0F, 14.0F)
+                    .addBox(-8.0F, -11.0F, -6.0F, 16.0F, 9.0F, 12.0F)
+                    .addBox(-5.0F, -16.0F, -5.0F, 10.0F, 2.0F, 10.0F)
+                    .addBox(-5.0F, -2.0F, -5.0F, 10.0F, 2.0F, 10.0F);
+        } else {
+            cube = CubeListBuilder.create().texOffs(u, v)
+                    .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
+        }
 
         float[] position = vector(shape.getAsJsonArray("position"), new float[]{0, 0, 0});
 
@@ -231,19 +243,21 @@ public final class CompanionModel {
     }
 
     private void addFace(PartDefinition head, JsonObject atlas) {
-        addFaceCube(head, atlas, "eye_left", "#3E8DDA", -5.5F, 4.5F, 8.10F, 3.2F, 4.5F, 0.22F);
-        addFaceCube(head, atlas, "eye_right", "#3E8DDA", 2.3F, 4.5F, 8.10F, 3.2F, 4.5F, 0.22F);
-        addFaceCube(head, atlas, "pupil_left", "#1B477B", -4.5F, 5.1F, 8.26F, 1.5F, 3.5F, 0.12F);
-        addFaceCube(head, atlas, "pupil_right", "#1B477B", 3.3F, 5.1F, 8.26F, 1.5F, 3.5F, 0.12F);
-        addFaceCube(head, atlas, "shine_left", "#FFFFFF", -4.8F, 7.2F, 8.42F, 1.0F, 1.0F, 0.1F);
-        addFaceCube(head, atlas, "shine_right", "#FFFFFF", 3.0F, 7.2F, 8.42F, 1.0F, 1.0F, 0.1F);
-        addFaceCube(head, atlas, "cheek_left", "#F3A6B7", -6.0F, 3.0F, 8.24F, 1.1F, 0.65F, 0.1F);
-        addFaceCube(head, atlas, "cheek_right", "#F3A6B7", 5.0F, 3.0F, 8.24F, 1.1F, 0.65F, 0.1F);
-        addFaceCube(head, atlas, "eyelid_left", "#1B477B", -5.5F, 4.45F, 8.48F, 3.2F, 0.42F, 0.16F);
-        addFaceCube(head, atlas, "eyelid_right", "#1B477B", 2.3F, 4.45F, 8.48F, 3.2F, 0.42F, 0.16F);
-        addFaceCube(head, atlas, "mouth", "#6B3551", -0.45F, 2.9F, 8.25F, 0.9F, 0.4F, 0.1F);
-        addFaceCube(head, atlas, "mouth_open", "#6B3551", -0.72F, 2.25F, 8.42F, 1.44F, 1.35F, 0.14F);
-        addFaceCube(head, atlas, "mouth_tongue", "#F3A6B7", -0.36F, 2.28F, 8.58F, 0.72F, 0.32F, 0.08F);
+        // Wide, bright eyes are the most recognizable part of Paimon's expression.
+        // Coordinates are in the unscaled head space; the rounded head applies 0.5.
+        addFaceCube(head, atlas, "eye_left", "#3E8DDA", -5.5F, 4.4F, 6.12F, 3.8F, 5.0F, 0.24F);
+        addFaceCube(head, atlas, "eye_right", "#3E8DDA", 1.7F, 4.4F, 6.12F, 3.8F, 5.0F, 0.24F);
+        addFaceCube(head, atlas, "pupil_left", "#1B477B", -4.55F, 5.0F, 6.28F, 1.45F, 3.85F, 0.13F);
+        addFaceCube(head, atlas, "pupil_right", "#1B477B", 2.85F, 5.0F, 6.28F, 1.45F, 3.85F, 0.13F);
+        addFaceCube(head, atlas, "shine_left", "#FFFFFF", -4.85F, 7.35F, 6.40F, 1.0F, 1.05F, 0.10F);
+        addFaceCube(head, atlas, "shine_right", "#FFFFFF", 2.55F, 7.35F, 6.40F, 1.0F, 1.05F, 0.10F);
+        addFaceCube(head, atlas, "cheek_left", "#F3A6B7", -6.15F, 3.0F, 6.23F, 1.2F, 0.65F, 0.10F);
+        addFaceCube(head, atlas, "cheek_right", "#F3A6B7", 4.95F, 3.0F, 6.23F, 1.2F, 0.65F, 0.10F);
+        addFaceCube(head, atlas, "eyelid_left", "#1B477B", -5.5F, 4.30F, 6.48F, 3.8F, 0.42F, 0.14F);
+        addFaceCube(head, atlas, "eyelid_right", "#1B477B", 1.7F, 4.30F, 6.48F, 3.8F, 0.42F, 0.14F);
+        addFaceCube(head, atlas, "mouth", "#6B3551", -0.55F, 2.45F, 6.24F, 1.1F, 0.48F, 0.10F);
+        addFaceCube(head, atlas, "mouth_open", "#6B3551", -0.78F, 1.85F, 6.42F, 1.56F, 1.35F, 0.14F);
+        addFaceCube(head, atlas, "mouth_tongue", "#F3A6B7", -0.38F, 1.92F, 6.58F, 0.76F, 0.32F, 0.08F);
     }
 
     private void addFaceCube(PartDefinition parent, JsonObject atlas, String name, String color,
@@ -252,10 +266,7 @@ public final class CompanionModel {
         if (region == null) return;
         int u = region.get("u").getAsInt();
         int v = region.get("v").getAsInt();
-        // These coordinates are already expressed in the unscaled head space.
-        // The Head ModelPart applies its 0.5 scale to geometry and facial overlays together.
         parent.addOrReplaceChild("face_" + name,
-                // Face coordinates are specified in the original Y-up head space.
                 CubeListBuilder.create().texOffs(u, v).addBox(x, -y - height, z, width, height, depth),
                 PartPose.offset(0, 0, 0));
     }
