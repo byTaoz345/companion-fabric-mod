@@ -64,10 +64,10 @@ public final class CompanionModel {
             }
             // The source rig was authored with exaggerated 55-degree arm angles.
             // Bring both sleeves down to a relaxed floating idle pose.
-            setRestZ("/Body/Right Arm", (float) Math.toRadians(-18.0D));
-            setRestZ("/Body/Left Arm", (float) Math.toRadians(18.0D));
-            setRestZ("/Right Leg", (float) Math.toRadians(-7.0D));
-            setRestZ("/Left Leg", (float) Math.toRadians(7.0D));
+            relaxRestPose("/Body/Right Arm", (float) Math.toRadians(-20.0D));
+            relaxRestPose("/Body/Left Arm", (float) Math.toRadians(20.0D));
+            relaxRestPose("/Right Leg", (float) Math.toRadians(-5.0D));
+            relaxRestPose("/Left Leg", (float) Math.toRadians(5.0D));
 
             for (Map.Entry<String, float[]> entry : scales.entrySet()) {
                 ModelPart part = resolve(entry.getKey());
@@ -108,11 +108,6 @@ public final class CompanionModel {
 
         float[] position = vector(node.getAsJsonArray("position"), new float[]{0, 0, 0});
 
-        // Move the shoulder pivots slightly outward so the hands do not merge
-        // into the torso silhouette.
-        if (path.equals("/Body/Right Arm")) position[0] -= 1.25F;
-        if (path.equals("/Body/Left Arm")) position[0] += 1.25F;
-
         // Mimodel stores positions in a Y-up coordinate system; Minecraft ModelPart uses Y-down.
         position[1] = -position[1];
         float[] rotation = vector(node.getAsJsonArray("rotation"), new float[]{0, 0, 0});
@@ -123,13 +118,7 @@ public final class CompanionModel {
                         (float) Math.toRadians(-rotation[2])));
 
         if (node.has("scale")) {
-            float[] nodeScale = vector(node.getAsJsonArray("scale"), new float[]{1, 1, 1});
-            // The three front fringe cards were reaching the eye line. Keep the
-            // long side locks intact, but shorten only the fringe above the eyes.
-            if (path.endsWith("/Pony F R") || path.endsWith("/Pony F L") || path.endsWith("/Pony F")) {
-                nodeScale[1] = Math.min(nodeScale[1], 0.22F);
-            }
-            scales.put(path, nodeScale);
+            scales.put(path, vector(node.getAsJsonArray("scale"), new float[]{1, 1, 1}));
         }
 
         if (node.has("shapes") && node.get("shapes").isJsonArray()) {
@@ -142,10 +131,6 @@ public final class CompanionModel {
                     addFace(shapePart, atlas);
                 }
             }
-        }
-
-        if ("/Body".equals(path)) {
-            addSkirt(part, atlas, ids);
         }
 
         if (node.has("parts") && node.get("parts").isJsonArray()) {
@@ -217,32 +202,8 @@ public final class CompanionModel {
             v += Math.round(uv[1]);
         }
 
-        CubeListBuilder cube;
-        if ("/Body".equals(path) && index == 0 && "block".equals(type)) {
-            JsonObject cream = atlas.getAsJsonObject("material|#FFE8C0");
-            if (cream == null) throw new IllegalStateException("Missing cream swatch for Paimon torso.");
-            int bodyU = cream.get("u").getAsInt();
-            int bodyV = cream.get("v").getAsInt();
-            cube = CubeListBuilder.create().texOffs(bodyU, bodyV)
-                    // Narrow shoulders and chest.
-                    .addBox(-5.5F, -16.0F, -5.5F, 11.0F, 10.5F, 11.0F)
-                    // A gently wider waist and lower tunic.
-                    .addBox(-6.3F, -7.0F, -6.0F, 12.6F, 5.0F, 12.0F)
-                    // The short rounded hem creates a readable character silhouette.
-                    .addBox(-7.1F, -3.0F, -6.7F, 14.2F, 3.2F, 13.4F);
-        } else if (HEAD_PATH.equals(path) && index == 0 && "block".equals(type)) {
-            // A gently stepped, rounded chibi head instead of one oversized cube.
-            // The same cream material is used on all facets, so the face overlays
-            // stay attached to one coherent front surface.
-            cube = CubeListBuilder.create().texOffs(u, v)
-                    .addBox(-6.0F, -14.0F, -7.0F, 12.0F, 14.0F, 14.0F)
-                    .addBox(-8.0F, -11.0F, -6.0F, 16.0F, 9.0F, 12.0F)
-                    .addBox(-5.0F, -16.0F, -5.0F, 10.0F, 2.0F, 10.0F)
-                    .addBox(-5.0F, -2.0F, -5.0F, 10.0F, 2.0F, 10.0F);
-        } else {
-            cube = CubeListBuilder.create().texOffs(u, v)
-                    .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
-        }
+        CubeListBuilder cube = CubeListBuilder.create().texOffs(u, v)
+                .addBox(x, y, z, Math.max(width, 0.01F), Math.max(height, 0.01F), depth);
 
         float[] position = vector(shape.getAsJsonArray("position"), new float[]{0, 0, 0});
 
@@ -256,53 +217,10 @@ public final class CompanionModel {
                         (float) Math.toRadians(-rotation[0]),
                         (float) Math.toRadians(rotation[1]),
                         (float) Math.toRadians(-rotation[2])));
-        if ("/Body".equals(path) && index == 0) {
-            scales.put(shapePath, new float[]{1.0F, 1.0F, 1.0F});
-        } else if (shape.has("scale")) {
-            float[] shapeScale = vector(shape.getAsJsonArray("scale"), new float[]{1, 1, 1});
-            if ("/Body/Right Arm".equals(path) || "/Body/Left Arm".equals(path)) {
-                if (index == 0) {
-                    shapeScale = new float[]{0.22F, 0.38F, 0.34F};
-                } else if (index == 2 || index == 3) {
-                    shapeScale[2] = 0.34F;
-                } else if (index == 5 || index == 7) {
-                    shapeScale[2] = 0.28F;
-                } else if (index == 1 || index == 4 || index == 6 || index == 8) {
-                    shapeScale[2] = 0.30F;
-                }
-            } else if ("/Right Leg".equals(path) || "/Left Leg".equals(path)) {
-                if (index == 0) shapeScale = new float[]{0.20F, 0.42F, 0.34F};
-                if (index == 1) shapeScale = new float[]{0.21F, 0.29F, 0.34F};
-                if (index == 2) shapeScale[2] = 0.34F;
-                if (index == 3) shapeScale[2] = 0.30F;
-            }
-            scales.put(shapePath, shapeScale);
+        if (shape.has("scale")) {
+            scales.put(shapePath, vector(shape.getAsJsonArray("scale"), new float[]{1, 1, 1}));
         }
         return shapePart;
-    }
-
-    private void addSkirt(PartDefinition body, JsonObject atlas, AtomicInteger ids) {
-        JsonObject cream = atlas.getAsJsonObject("material|#FFE8C0");
-        JsonObject gold = atlas.getAsJsonObject("material|#FFC656");
-        if (cream == null || gold == null) return;
-
-        String skirtId = "n" + ids.getAndIncrement();
-        nodeIds.put("/Body/Skirt", skirtId);
-        body.addOrReplaceChild(skirtId,
-                CubeListBuilder.create().texOffs(cream.get("u").getAsInt(), cream.get("v").getAsInt())
-                        .addBox(-5.8F, -1.8F, -5.0F, 11.6F, 4.0F, 10.0F)
-                        .addBox(-7.0F, 1.4F, -6.2F, 14.0F, 3.5F, 12.4F)
-                        .addBox(-8.0F, 4.2F, -7.0F, 16.0F, 2.0F, 14.0F),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
-        scales.put("/Body/Skirt", new float[]{0.88F, 0.90F, 0.92F});
-
-        String trimId = "n" + ids.getAndIncrement();
-        nodeIds.put("/Body/Skirt Trim", trimId);
-        body.addOrReplaceChild(trimId,
-                CubeListBuilder.create().texOffs(gold.get("u").getAsInt(), gold.get("v").getAsInt())
-                        .addBox(-8.25F, 5.5F, -7.2F, 16.5F, 0.9F, 14.4F),
-                PartPose.offset(0.0F, 0.0F, 0.0F));
-        scales.put("/Body/Skirt Trim", new float[]{0.88F, 0.90F, 0.92F});
     }
 
     private static int solidAtlasIndex(String atlasKey) {
@@ -321,21 +239,21 @@ public final class CompanionModel {
     }
 
     private void addFace(PartDefinition head, JsonObject atlas) {
-        // Wide, bright eyes are the most recognizable part of Paimon's expression.
-        // Coordinates are in the unscaled head space; the rounded head applies 0.5.
-        addFaceCube(head, atlas, "eye_left", "#3E8DDA", -5.5F, 4.4F, 7.12F, 3.8F, 5.0F, 0.24F);
-        addFaceCube(head, atlas, "eye_right", "#3E8DDA", 1.7F, 4.4F, 7.12F, 3.8F, 5.0F, 0.24F);
-        addFaceCube(head, atlas, "pupil_left", "#1B477B", -4.55F, 5.0F, 7.28F, 1.45F, 3.85F, 0.13F);
-        addFaceCube(head, atlas, "pupil_right", "#1B477B", 2.85F, 5.0F, 7.28F, 1.45F, 3.85F, 0.13F);
-        addFaceCube(head, atlas, "shine_left", "#FFFFFF", -4.85F, 7.35F, 7.40F, 1.0F, 1.05F, 0.10F);
-        addFaceCube(head, atlas, "shine_right", "#FFFFFF", 2.55F, 7.35F, 7.40F, 1.0F, 1.05F, 0.10F);
-        addFaceCube(head, atlas, "cheek_left", "#F3A6B7", -6.15F, 3.0F, 7.23F, 1.2F, 0.65F, 0.10F);
-        addFaceCube(head, atlas, "cheek_right", "#F3A6B7", 4.95F, 3.0F, 7.23F, 1.2F, 0.65F, 0.10F);
-        addFaceCube(head, atlas, "eyelid_left", "#1B477B", -5.5F, 4.30F, 7.48F, 3.8F, 0.42F, 0.14F);
-        addFaceCube(head, atlas, "eyelid_right", "#1B477B", 1.7F, 4.30F, 7.48F, 3.8F, 0.42F, 0.14F);
-        addFaceCube(head, atlas, "mouth", "#6B3551", -0.55F, 2.45F, 7.24F, 1.1F, 0.48F, 0.10F);
-        addFaceCube(head, atlas, "mouth_open", "#6B3551", -0.78F, 1.85F, 7.42F, 1.56F, 1.35F, 0.14F);
-        addFaceCube(head, atlas, "mouth_tongue", "#F3A6B7", -0.38F, 1.92F, 7.58F, 0.76F, 0.32F, 0.08F);
+        // These tiny overlays sit just in front of the original head cube.
+        // Head shape scale is 0.5, so z must be slightly larger than +8.
+        addFaceCube(head, atlas, "eye_left", "#3E8DDA", -5.5F, 4.4F, 8.28F, 3.8F, 5.0F, 0.18F);
+        addFaceCube(head, atlas, "eye_right", "#3E8DDA", 1.7F, 4.4F, 8.28F, 3.8F, 5.0F, 0.18F);
+        addFaceCube(head, atlas, "pupil_left", "#1B477B", -4.55F, 5.0F, 8.48F, 1.45F, 3.85F, 0.12F);
+        addFaceCube(head, atlas, "pupil_right", "#1B477B", 2.85F, 5.0F, 8.48F, 1.45F, 3.85F, 0.12F);
+        addFaceCube(head, atlas, "shine_left", "#FFFFFF", -4.85F, 7.35F, 8.62F, 1.0F, 1.0F, 0.08F);
+        addFaceCube(head, atlas, "shine_right", "#FFFFFF", 2.55F, 7.35F, 8.62F, 1.0F, 1.0F, 0.08F);
+        addFaceCube(head, atlas, "cheek_left", "#F3A6B7", -6.15F, 3.0F, 8.46F, 1.2F, 0.65F, 0.08F);
+        addFaceCube(head, atlas, "cheek_right", "#F3A6B7", 4.95F, 3.0F, 8.46F, 1.2F, 0.65F, 0.08F);
+        addFaceCube(head, atlas, "eyelid_left", "#1B477B", -5.5F, 4.30F, 8.70F, 3.8F, 0.42F, 0.10F);
+        addFaceCube(head, atlas, "eyelid_right", "#1B477B", 1.7F, 4.30F, 8.70F, 3.8F, 0.42F, 0.10F);
+        addFaceCube(head, atlas, "mouth", "#6B3551", -0.55F, 2.45F, 8.48F, 1.1F, 0.48F, 0.08F);
+        addFaceCube(head, atlas, "mouth_open", "#6B3551", -0.78F, 1.85F, 8.68F, 1.56F, 1.35F, 0.10F);
+        addFaceCube(head, atlas, "mouth_tongue", "#F3A6B7", -0.38F, 1.92F, 8.82F, 0.76F, 0.32F, 0.06F);
     }
 
     private void addFaceCube(PartDefinition parent, JsonObject atlas, String name, String color,
@@ -349,7 +267,7 @@ public final class CompanionModel {
                 PartPose.offset(0, 0, 0));
     }
 
-    private void setRestZ(String originalPath, float zRotation) {
+    private void relaxRestPose(String originalPath, float zRotation) {
         ModelPart modelPart = resolve(originalPath);
         if (modelPart == null) return;
         float[] base = baseRotations.get(originalPath);

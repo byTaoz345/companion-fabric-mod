@@ -132,13 +132,10 @@ public final class CompanionFlightController {
         }
         position = position.add(velocity);
 
-        // The body follows its own travel direction. When almost stationary it
-        // keeps its heading instead of snapping toward the player every tick.
-        double horizontalSpeed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        if (horizontalSpeed > 0.0035D) {
-            float travelYaw = (float) Math.toDegrees(Math.atan2(-velocity.x, velocity.z));
-            bodyYaw = rotLerp(bodyYaw, travelYaw, 0.075F + movementAmount * 0.035F);
-        }
+        // Face the player independently from the flight path. Paimon can drift
+        // sideways or backwards while keeping a readable, friendly front view.
+        float lookAtPlayerYaw = facePlayerYaw(player, position);
+        bodyYaw = rotLerp(bodyYaw, lookAtPlayerYaw, 0.055F);
 
         float movementTarget = clamp((float) (velocity.length() / MAX_FLIGHT_SPEED), 0.0F, 1.0F);
         movementAmount = lerp(movementAmount, movementTarget, 0.10F);
@@ -171,7 +168,7 @@ public final class CompanionFlightController {
         position = chooseWaypoint(player.position());
         previousPosition = position;
         waypoint = chooseWaypoint(player.position());
-        waypointTicks = ThreadLocalRandom.current().nextInt(90, 171);
+        waypointTicks = ThreadLocalRandom.current().nextInt(210, 361);
         recoveringToPlayer = false;
         velocity = Vec3.ZERO;
 
